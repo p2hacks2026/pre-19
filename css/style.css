@@ -223,9 +223,15 @@ h2 { font-size: 15px; }
 /* ---------- ホーム ---------- */
 .home-stage { text-align: center; padding: 8px 0 16px; }
 .bubble {
-  display: inline-block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   position: relative;
+  width: fit-content;
   max-width: 90%;
+  min-height: 62px; /* 2行ぶん。セリフの長さでキャラの位置がずれないように */
+  margin-left: auto;
+  margin-right: auto;
   background: var(--card);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
@@ -243,7 +249,7 @@ h2 { font-size: 15px; }
   border-top-color: var(--card);
   border-bottom: 0;
 }
-.chara-button { border: none; background: transparent; padding: 0; display: inline-block; }
+.chara-button { border: none; background: transparent; padding: 0; display: block; margin: 0 auto; }
 .chara-name { font-weight: bold; font-size: 18px; margin-top: 8px; }
 .stage-tag {
   margin-left: 6px;
@@ -308,6 +314,8 @@ h2 { font-size: 15px; }
 }
 .chara-eyes { position: relative; left: -16px; }
 .chara-eyes::after { content: ""; position: absolute; left: 32px; top: 0; }
+.chara-eyes, .chara-eyes::after { box-sizing: border-box; }
+.face-surprised .chara-eyes::after { left: 28px; top: -4px; }
 .face-surprised .chara-eyes, .face-surprised .chara-eyes::after { height: 18px; width: 16px; background: var(--card); border: 4px solid var(--text); }
 .face-sad .chara-eyes, .face-sad .chara-eyes::after { height: 4px; border-radius: 2px; }
 .egg-crack { width: 40%; height: 0; border-top: 3px solid transparent; }
@@ -315,16 +323,87 @@ h2 { font-size: 15px; }
 .cracks-2 .egg-crack { border-top-color: var(--sub); width: 50%; }
 .chara-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 
-/* 驚いたとき: ぴょんと1回だけ跳ねる（点滅はしない） */
-.face-surprised { animation: hop 0.5s ease-out 1; }
-@keyframes hop {
-  0% { transform: translateY(0) scale(1); }
-  35% { transform: translateY(-14px) scale(1.04); }
-  100% { transform: translateY(0) scale(1); }
+/* ---------- キャラの動き（chara.js） ----------
+   .chara-root   … 全体の枠（「！」や紙吹雪はここに出る）
+   .chara-mover  … リアクションで動かす部分（JSで動かす）
+   .chara-idle   … ふだんの ゆらゆら（CSSだけで動く）
+   点滅・赤いフラッシュ・画面の反転は使わない（発表のルール） */
+.chara-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.chara-mouth { width: 14px; height: 6px; border-radius: 0 0 8px 8px; background: var(--text); opacity: 0.75; }
+.face-surprised .chara-mouth { width: 14px; height: 14px; border-radius: 50%; }
+.face-sad .chara-mouth { height: 6px; border-radius: 8px 8px 0 0; }
+.chara-root { position: relative; display: inline-block; padding-top: 34px; }
+.chara-mover { transform-origin: 50% 100%; will-change: transform; }
+.chara-idle { transform-origin: 50% 100%; animation: idle-sway 3.2s ease-in-out infinite; }
+.chara-egg .chara-placeholder { transition: transform 0.2s; }
+@keyframes idle-sway {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  50% { transform: translateY(-3px) scale(0.985, 1.015); }
 }
+/* まばたき（目だけ、ゆっくり。点滅ではない） */
+.face-normal .chara-eyes, .face-normal .chara-eyes::after { animation: blink 4.5s infinite; }
+@keyframes blink {
+  0%, 94%, 100% { transform: scaleY(1); }
+  97% { transform: scaleY(0.15); }
+}
+.chara-fx { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.chara-mark {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  font-size: 30px;
+  font-weight: 900;
+  color: var(--orange);
+  white-space: nowrap;
+  text-shadow: 0 2px 0 var(--card), 0 0 6px var(--card);
+}
+.chara-mark.small { font-size: 24px; color: var(--sub); }
+.chara-mark.big { font-size: 40px; }
+.chara-mark.lv { font-size: 22px; color: var(--main); }
+.chara-mark.down { font-size: 20px; color: var(--lavender); }
+.confetti { position: absolute; top: 10px; width: 8px; height: 12px; border-radius: 2px; opacity: 0; }
+#fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 50; }
+.orb {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #FFF6D8, #FFC94D 60%, var(--orange));
+  box-shadow: 0 0 8px rgba(255, 201, 77, 0.6);
+}
+.float-text {
+  position: absolute;
+  font-weight: bold;
+  font-size: 14px;
+  color: var(--main);
+  white-space: nowrap;
+  text-shadow: 0 0 4px var(--card);
+}
+.bubble.is-pop { animation: bubble-pop 0.35s ease-out; }
+@keyframes bubble-pop {
+  0% { transform: scale(0.85); opacity: 0.4; }
+  70% { transform: scale(1.04); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.bar-fill { transition: width 0.6s ease-out; }
 @media (prefers-reduced-motion: reduce) {
-  .face-surprised { animation: none; }
+  .chara-idle, .face-normal .chara-eyes, .face-normal .chara-eyes::after, .bubble.is-pop { animation: none; }
+  .bar-fill { transition: none; }
 }
+
+/* その他タブ: 設定・リアクション確認 */
+.toggle-row { display: flex; align-items: center; justify-content: space-between; }
+.toggle-row input { width: 22px; height: 22px; accent-color: var(--main); }
+.chip-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip-btn {
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 13px;
+  color: var(--text);
+}
+.chip-btn:active { background: var(--main-light); }
 
 /* ---------- カレンダー ---------- */
 .streak-card { display: flex; align-items: baseline; justify-content: space-between; }
@@ -362,4 +441,4 @@ h2 { font-size: 15px; }
 .profile-chara .chara-eyes, .profile-chara .chara-eyes::after { width: 6px; height: 7px; }
 .profile-chara .chara-eyes { left: -8px; }
 .profile-chara .chara-eyes::after { left: 16px; }
-.profile-chara .face-surprised { animation: none; }
+.profile-chara .chara-mouth { width: 7px; height: 3px; }

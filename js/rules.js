@@ -60,6 +60,7 @@ const Rules = {
       totalDone: 0, // これまでに達成した数
       chara: Rules.newEgg(today),
       history: [], // これまで育てたキャラ（死んだキャラ・割れた卵）
+      settings: { sound: true }, // 効果音を鳴らすか
     };
   },
 

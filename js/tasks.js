@@ -78,7 +78,7 @@ const Tasks = {
       } else {
         const action = btn.dataset.action;
         const next = task.status === action ? 'todo' : action;
-        Home.showEvents(Rules.setStatus(state, { type: 'task', id }, next));
+        Home.act(() => Rules.setStatus(state, { type: 'task', id }, next), btn);
       }
       App.save();
       App.render();

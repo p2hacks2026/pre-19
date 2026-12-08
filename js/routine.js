@@ -96,7 +96,7 @@ const Routine = {
       } else {
         const action = btn.dataset.action;
         const next = log[id] === action ? 'todo' : action;
-        Home.showEvents(Rules.setStatus(state, { type: 'routine', id }, next));
+        Home.act(() => Rules.setStatus(state, { type: 'routine', id }, next), btn);
       }
       App.save();
       App.render();
@@ -152,7 +152,7 @@ const Routine = {
         if (!h || !confirm(`「${h.name}」を削除しますか？`)) return;
         state.habits = state.habits.filter((x) => x.id !== id);
       } else {
-        Home.showEvents(Rules.countHabit(state, id, btn.dataset.action));
+        Home.act(() => Rules.countHabit(state, id, btn.dataset.action), btn);
       }
       App.save();
       App.render();

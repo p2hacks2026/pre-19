@@ -7,6 +7,20 @@
 //   - これまで育てたキャラ（図鑑）は余裕があれば
 // =============================================================
 
+// リアクション確認ボタン。見た目だけ再生する（state は変えない）
+const OTHER_PREVIEWS = [
+  { label: '小タスク', events: () => [{ type: 'done', size: 's' }] },
+  { label: '中タスク', events: () => [{ type: 'done', size: 'm' }] },
+  { label: '大タスク', events: () => [{ type: 'done', size: 'l' }] },
+  { label: '全部達成', events: () => [{ type: 'allDone' }] },
+  { label: 'できなかった', events: () => [{ type: 'failed' }] },
+  { label: 'エサ', events: () => [{ type: 'fed' }] },
+  { label: 'Lvアップ', events: () => [{ type: 'levelUp', lv: (state.chara.lv || 0) + 1 }] },
+  { label: '孵化', events: () => [{ type: 'hatch' }] },
+  { label: 'Lvダウン', events: () => [{ type: 'lvDown', drop: 10, unfinished: 2 }] },
+  { label: 'いなくなる', events: () => [{ type: 'died', name: UI.charaName(state.chara) }] },
+];
+
 const Other = {
   render(root) {
     const chara = state.chara;
@@ -37,6 +51,20 @@ const Other = {
         </ul>
       </div>
       <div class="card">
+        <h2>設定</h2>
+        <label class="toggle-row">
+          <span>効果音</span>
+          <input type="checkbox" id="sound-toggle" ${state.settings.sound !== false ? 'checked' : ''}>
+        </label>
+      </div>
+      <div class="card">
+        <h2>リアクション確認（発表・開発用）</h2>
+        <p class="sub">押すとホームに移って、キャラが反応します。データは変わりません</p>
+        <div class="chip-buttons">
+          ${OTHER_PREVIEWS.map((p, i) => `<button class="chip-btn" data-preview="${i}" type="button">${p.label}</button>`).join('')}
+        </div>
+      </div>
+      <div class="card">
         <h2>デモ・開発用</h2>
         <p class="sub">アプリの中の日付: ${UI.formatDate(Rules.today(state))}（${state.dayOffset}日進めている）</p>
         <button class="text-btn danger" data-action="reset" type="button">データを全部消す</button>
@@ -49,11 +77,27 @@ const Other = {
       App.render();
     };
 
+    root.querySelector('#sound-toggle').onchange = (ev) => {
+      state.settings.sound = ev.target.checked;
+      App.save();
+      if (ev.target.checked) Sfx.play('pop');
+    };
+
+    root.querySelector('.chip-buttons').onclick = (ev) => {
+      const btn = ev.target.closest('[data-preview]');
+      if (!btn) return;
+      const preview = OTHER_PREVIEWS[Number(btn.dataset.preview)];
+      Home.enqueue(preview.events(), JSON.parse(JSON.stringify(state.chara)), null);
+      App.showTab('home');
+    };
+
     root.querySelector('[data-action="reset"]').onclick = () => {
       if (!confirm('タスク・キャラ・記録をすべて消して、最初からにします。よろしいですか？')) return;
       Store.clear();
       state = Rules.createInitialState();
       Home.message = '';
+      Home.queue = [];
+      Home.look = null;
       App.save();
       App.showTab('home');
     };

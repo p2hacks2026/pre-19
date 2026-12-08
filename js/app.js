@@ -5,6 +5,8 @@
 
 // アプリのデータ。どのファイルからも state で読み書きする
 let state = Store.load() || Rules.createInitialState();
+// 前のバージョンで作ったデータに、あとから増えた項目を足す
+state.settings = state.settings || { sound: true };
 
 const App = {
   currentTab: 'home',
@@ -49,7 +51,7 @@ const App = {
     const today = Rules.today(state);
     if (state.lastDate < today) {
       Home.message = '';
-      Home.showEvents(Rules.advanceTo(state, today));
+      Home.act(() => Rules.advanceTo(state, today));
       App.save();
     }
   },
