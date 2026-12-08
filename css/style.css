@@ -1,0 +1,365 @@
+/* =============================================================
+   style.css  見た目
+   色・角丸・影は一番上の :root にまとめてある。
+   見た目が決まったら、まずここの値を書き換える（Figma v3 ⑧ の配色を仮で入れている）
+   演出のルール: 点滅・鮮やかな赤のフラッシュ・急な画面反転は使わない（発表の禁止表現）
+   ============================================================= */
+
+:root {
+  --bg: #F6F4EF;          /* 背景（生成り色） */
+  --card: #FFFFFF;        /* カード */
+  --text: #2F3441;        /* 文字 */
+  --sub: #8A8F9C;         /* サブの文字 */
+  --main: #5BBF95;        /* メイン（ボタン） */
+  --main-light: #E3F5EC;  /* メインの淡い色 */
+  --coral: #FF8A7A;       /* 期限・注意 */
+  --lavender: #9C8CF0;    /* 習慣 */
+  --orange: #FF9F5A;      /* 連続記録 */
+  --line: #ECE8E1;        /* 線 */
+
+  --radius: 16px;
+  --radius-small: 10px;
+  --shadow: 0 2px 8px rgba(47, 52, 65, 0.06);
+  --font: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+h1, h2 { margin: 0; }
+h2 { font-size: 15px; }
+
+/* ---------- 全体の枠（スマホの幅） ---------- */
+.app {
+  max-width: 430px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 0 16px 96px;
+}
+
+/* ---------- 上の帯 ---------- */
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+}
+.topbar-date { font-weight: bold; white-space: nowrap; }
+.topbar-chips { display: flex; gap: 6px; margin-left: auto; }
+.chip {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+  font-size: 13px;
+  font-weight: bold;
+  white-space: nowrap;
+}
+.chip-streak { color: var(--orange); }
+.chip-bp { color: var(--main); }
+.demo-button {
+  border: 1px dashed var(--sub);
+  background: transparent;
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 12px;
+  color: var(--sub);
+  white-space: nowrap;
+}
+
+/* ---------- 下のタブバー ---------- */
+.tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: center;
+  background: var(--card);
+  border-top: 1px solid var(--line);
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+}
+.tabbar button {
+  flex: 1;
+  max-width: 86px;
+  border: none;
+  background: transparent;
+  padding: 8px 0;
+  border-radius: 12px;
+  font-size: 12px;
+  color: var(--sub);
+}
+.tabbar button.is-active {
+  background: var(--main-light);
+  color: var(--main);
+  font-weight: bold;
+}
+
+/* ---------- 共通の部品 ---------- */
+.page-title { font-size: 22px; margin: 4px 0 12px; }
+.sub { color: var(--sub); font-size: 12px; }
+.note { color: var(--sub); font-size: 13px; }
+
+.card {
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 14px 16px;
+  margin-bottom: 12px;
+}
+.card h2 { margin-bottom: 8px; }
+.card-head { display: flex; align-items: center; justify-content: space-between; }
+.count { color: var(--main); font-weight: bold; }
+
+.main-btn {
+  display: block;
+  width: 100%;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--main);
+  color: #fff;
+  font-weight: bold;
+  padding: 14px;
+  box-shadow: 0 3px 0 #48A47D;
+}
+.main-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #48A47D; }
+.main-btn:disabled { background: var(--line); color: var(--sub); box-shadow: none; }
+.main-btn.small { width: auto; padding: 8px 16px; box-shadow: none; }
+
+.text-btn {
+  border: none;
+  background: transparent;
+  color: var(--sub);
+  font-size: 12px;
+  padding: 4px 6px;
+}
+.text-btn.danger { color: var(--coral); font-weight: bold; font-size: 14px; }
+
+.round-btn {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  background: var(--card);
+  font-weight: bold;
+  color: var(--sub);
+}
+.btn-plus { border-color: var(--main); background: var(--main); color: #fff; }
+.btn-minus { border-color: var(--coral); color: var(--coral); }
+
+/* ---------- タスクの行 ---------- */
+.item-list { list-style: none; margin: 0; padding: 0; }
+.item-list.card { padding: 4px 16px; }
+.item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.item:last-child { border-bottom: none; }
+.item-main { flex: 1; min-width: 0; }
+.item-name { font-weight: bold; overflow-wrap: anywhere; }
+.item-meta { color: var(--sub); font-size: 12px; }
+.item-bp { color: var(--main); font-size: 12px; font-weight: bold; }
+.item.is-done .item-name { color: var(--sub); text-decoration: line-through; }
+.item.is-done .btn-done { background: var(--main); border-color: var(--main); color: #fff; }
+.item.is-failed .item-name { color: var(--sub); }
+.item.is-failed .btn-fail { background: var(--coral); border-color: var(--coral); color: #fff; }
+.item.is-off { opacity: 0.55; }
+.empty { color: var(--sub); font-size: 13px; padding: 12px 0; }
+
+/* ---------- 入力フォーム ---------- */
+.form { display: grid; gap: 10px; }
+.form input:not([type]), .form input[type="date"], .form select {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  padding: 8px 10px;
+  background: var(--bg);
+}
+.form-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.form-row label { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.form-row label select, .form-row label input[type="date"] { width: auto; }
+.filter-row { margin-bottom: 8px; }
+.filter-row select { border: 1px solid var(--line); border-radius: var(--radius-small); padding: 6px 10px; background: var(--card); }
+
+.weekday-picks { display: flex; gap: 4px; }
+.pick input { position: absolute; opacity: 0; pointer-events: none; }
+.pick span {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  font-size: 13px;
+}
+.pick input:checked + span { background: var(--main-light); border-color: var(--main); color: var(--main); font-weight: bold; }
+.pick input:focus-visible + span { outline: 2px solid var(--main); }
+
+.segment {
+  display: flex;
+  background: var(--line);
+  border-radius: 12px;
+  padding: 3px;
+  margin-bottom: 12px;
+}
+.segment button { flex: 1; border: none; background: transparent; border-radius: 10px; padding: 6px; color: var(--sub); }
+.segment button.is-active { background: var(--card); color: var(--text); font-weight: bold; box-shadow: var(--shadow); }
+
+/* ---------- ホーム ---------- */
+.home-stage { text-align: center; padding: 8px 0 16px; }
+.bubble {
+  display: inline-block;
+  position: relative;
+  max-width: 90%;
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 10px 14px;
+  font-size: 14px;
+  margin-bottom: 14px;
+}
+.bubble::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  transform: translateX(-50%);
+  border: 8px solid transparent;
+  border-top-color: var(--card);
+  border-bottom: 0;
+}
+.chara-button { border: none; background: transparent; padding: 0; display: inline-block; }
+.chara-name { font-weight: bold; font-size: 18px; margin-top: 8px; }
+.stage-tag {
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--main-light);
+  color: var(--main);
+  font-size: 11px;
+  vertical-align: middle;
+}
+.lv-row { display: flex; align-items: center; gap: 8px; max-width: 260px; margin: 8px auto 0; }
+.lv-label { font-weight: bold; color: var(--main); }
+.bar { flex: 1; height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.bar-fill { height: 100%; background: var(--main); border-radius: 999px; }
+.egg-steps { display: flex; justify-content: center; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.egg-steps .sub { width: 100%; }
+.egg-step {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  font-size: 12px;
+  color: var(--sub);
+}
+.egg-step.is-done { background: var(--orange); border-color: var(--orange); color: #fff; }
+
+/* ---------- キャラ（仮の絵） ----------
+   images/chara/<種類>/<段階>-<表情>.png があれば、その絵が上に重なる */
+.chara {
+  --size: 150px;
+  position: relative;
+  width: var(--size);
+  height: var(--size);
+  margin: 0 auto;
+}
+.chara-baby { --size: 120px; }
+.chara-adult { --size: 160px; }
+.chara-final { --size: 180px; }
+.chara-placeholder {
+  position: absolute;
+  inset: 0;
+  border-radius: 50% 50% 46% 46%;
+  background: var(--chara-color);
+  display: grid;
+  place-items: center;
+}
+.chara-final .chara-placeholder { box-shadow: 0 0 0 10px var(--main-light), 0 0 28px 12px rgba(255, 214, 120, 0.55); }
+.chara-egg .chara-placeholder {
+  border-radius: 50% 50% 50% 50% / 58% 58% 42% 42%;
+  background: #FBF3E4;
+  border: 3px solid var(--line);
+  width: 78%;
+  margin: 0 auto;
+}
+.chara-eyes, .chara-eyes::after {
+  width: 12px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--text);
+}
+.chara-eyes { position: relative; left: -16px; }
+.chara-eyes::after { content: ""; position: absolute; left: 32px; top: 0; }
+.face-surprised .chara-eyes, .face-surprised .chara-eyes::after { height: 18px; width: 16px; background: var(--card); border: 4px solid var(--text); }
+.face-sad .chara-eyes, .face-sad .chara-eyes::after { height: 4px; border-radius: 2px; }
+.egg-crack { width: 40%; height: 0; border-top: 3px solid transparent; }
+.cracks-1 .egg-crack { border-top-color: var(--sub); width: 20%; }
+.cracks-2 .egg-crack { border-top-color: var(--sub); width: 50%; }
+.chara-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+
+/* 驚いたとき: ぴょんと1回だけ跳ねる（点滅はしない） */
+.face-surprised { animation: hop 0.5s ease-out 1; }
+@keyframes hop {
+  0% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-14px) scale(1.04); }
+  100% { transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .face-surprised { animation: none; }
+}
+
+/* ---------- カレンダー ---------- */
+.streak-card { display: flex; align-items: baseline; justify-content: space-between; }
+.big-number { font-size: 32px; font-weight: bold; color: var(--orange); }
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.cal-head .text-btn { font-size: 20px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+.cal-week { font-size: 11px; color: var(--sub); }
+.cal-cell {
+  position: relative;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 13px;
+}
+.cal-cell.is-clear { background: var(--orange); color: #fff; font-weight: bold; }
+.cal-cell.is-missed { background: var(--line); }
+.cal-cell.is-today { outline: 2px solid var(--text); }
+.cal-due {
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
+  font-size: 9px;
+  background: var(--coral);
+  color: #fff;
+  border-radius: 999px;
+  padding: 0 4px;
+}
+.plain-list { margin: 0; padding-left: 18px; }
+
+/* ---------- その他 ---------- */
+.profile { display: flex; align-items: center; gap: 14px; }
+.profile-chara .chara { --size: 64px; }
+.profile-chara .chara-eyes, .profile-chara .chara-eyes::after { width: 6px; height: 7px; }
+.profile-chara .chara-eyes { left: -8px; }
+.profile-chara .chara-eyes::after { left: 16px; }
+.profile-chara .face-surprised { animation: none; }
