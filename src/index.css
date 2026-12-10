@@ -1,39 +1,59 @@
 /* =============================================================
    index.css  見た目の土台
-   色・角丸・影は @theme にまとめてある（Figma v3 ⑧「やさしい配色」を仮で入れている）。
-   Tailwind では bg-bg / text-main / bg-coral のように名前で使える。
+   色・角丸・影は @theme にまとめてある（Figma「UI」ページの「画面案 v3実験」）。
+   Tailwind では bg-blue / text-ink / bg-lime のように名前で使える。
    演出のルール: 点滅・鮮やかな赤のフラッシュ・急な画面反転は使わない（発表の禁止表現）
    ============================================================= */
 
 @import 'tailwindcss';
 
 @theme {
-  --color-bg: #f6f4ef; /* 背景（生成り色） */
-  --color-card: #ffffff; /* カード */
-  --color-ink: #2f3441; /* 文字 */
-  --color-sub: #8a8f9c; /* サブの文字 */
-  --color-main: #5bbf95; /* メイン（ボタン） */
-  --color-main-dark: #3f9f77;
-  --color-main-light: #e3f5ec; /* メインの淡い色 */
-  --color-coral: #ff8a7a; /* 期限・注意（強すぎない赤み） */
-  --color-coral-light: #ffece8;
-  --color-lavender: #9c8cf0; /* 習慣 */
-  --color-lavender-light: #efecfd;
-  --color-orange: #ff9f5a; /* 連続記録 */
-  --color-orange-light: #fff1e6;
+  --color-page: #f3f5f9; /* 画面の外（パソコンで見たとき） */
+  --color-bg: #f3f5f9; /* 入力欄などの下地 */
+  --color-card: #ffffff;
+  --color-ink: #1f2430; /* 文字 */
+  --color-ink2: #4a5060; /* 見出し・タブの文字 */
+  --color-sub: #6b7280; /* サブの文字 */
+  --color-mute: #9aa0ac; /* うすい文字 */
+  --color-line: #dee3ed; /* 線 */
+  --color-line2: #e3e7f0; /* 切り替えの下地 */
+  --color-blue: #2f5bd8; /* 選んでいるもの・リンク */
+  --color-blue-strong: #0a5ed9; /* 青いボタン */
+  --color-blue-light: #e8f2ff;
+  --color-sky: #3a4aa8; /* ホームの日付と時刻 */
+  --color-lime: #cdee8e; /* 追加・保存のボタン */
+  --color-lime-dark: #3d5c12;
+  --color-ok: #2e9e55; /* 完了のチェック */
+  --color-ok-strong: #1e7f3a; /* 右スワイプ（完了） */
+  --color-ok-light: #e3f4e8;
+  --color-ng: #c62b30; /* 左スワイプ（できなかった）・削除 */
+  --color-gauge: #7bd04f; /* レベルのゲージ */
+  --color-gauge-bg: #e1e5ee;
+  --color-streak: #ffe08a; /* カレンダーの連続した日の帯 */
+  --color-gold: #f5b400;
+
+  /* 前の名前（ほかのファイルが使っているもの） */
+  --color-main: #2e9e55;
+  --color-main-dark: #1e7f3a;
+  --color-main-light: #e3f4e8;
+  --color-coral: #c62b30;
+  --color-coral-light: #fdeceb;
+  --color-orange: #f59e2a;
+  --color-orange-light: #fff1e0;
+  --color-lavender: #6b4bd6;
+  --color-lavender-light: #eee6ff;
   --color-sun: #ffd66e;
-  --color-line: #ece8e1; /* 線 */
 
-  --font-sans: 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', 'Hiragino Sans', 'Yu Gothic UI', 'Meiryo', system-ui,
-    sans-serif;
+  --font-sans: 'Noto Sans JP', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif;
 
-  --shadow-soft: 0 2px 10px rgb(47 52 65 / 0.06);
-  --shadow-lift: 0 8px 24px rgb(47 52 65 / 0.12);
+  --shadow-soft: 0 2px 8px rgb(31 41 69 / 0.14);
+  --shadow-float: 0 10px 30px rgb(40 60 120 / 0.14);
+  --shadow-lift: 0 12px 32px rgb(40 60 120 / 0.22);
 }
 
 html,
 body {
-  background: var(--color-bg);
+  background: var(--color-page);
   color: var(--color-ink);
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
@@ -52,7 +72,7 @@ button:disabled {
 }
 
 :focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--color-main) 55%, transparent);
+  outline: 3px solid color-mix(in srgb, var(--color-blue) 55%, transparent);
   outline-offset: 2px;
 }
 
@@ -95,5 +115,31 @@ select {
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+  }
+}
+
+/* 横にスライドする列（タグなど）。スクロールバーは出さない */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* 卵がコトコト動く（はじめての説明） */
+@keyframes egg-rock {
+  0%,
+  70%,
+  100% {
+    transform: rotate(0);
+  }
+  76% {
+    transform: rotate(-7deg);
+  }
+  84% {
+    transform: rotate(6deg);
+  }
+  92% {
+    transform: rotate(-3deg);
   }
 }

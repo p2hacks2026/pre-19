@@ -1,0 +1,232 @@
+// =============================================================
+// Onboarding.tsx  はじめて開いたときだけ出る説明（Figma「画面案 v3実験」のはじめて①〜③）
+//   ① 卵がとどく → ② 3日チャレンジ（さいしょのタスクを入れる）→ ③ さあ、はじめよう
+// 見たかどうかは localStorage に別に残す（ゲームのデータとは分ける）
+// =============================================================
+
+import { AnimatePresence, motion } from 'motion/react';
+import { useState, type ReactNode } from 'react';
+import { CharaArt } from '../chara/CharaArt';
+import { CONFIG } from '../game/config';
+import * as Rules from '../game/rules';
+import { useGame } from '../store';
+import { TaskForm } from '../tabs/Tasks';
+import { BangBadge, SCENE_SRC } from './icons';
+import { MainButton, Sheet } from './ui';
+
+const KEY = 'bikkuri-onboarded';
+
+export function isOnboarded() {
+  try {
+    return localStorage.getItem(KEY) === '1';
+  } catch {
+    return true;
+  }
+}
+
+export function markOnboarded() {
+  try {
+    localStorage.setItem(KEY, '1');
+  } catch {
+    /* 保存できなくても先に進む */
+  }
+}
+
+export function resetOnboarding() {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    /* なにもしない */
+  }
+}
+
+export function Onboarding({ onDone }: { onDone: () => void }) {
+  const state = useGame();
+  const [step, setStep] = useState(0);
+  const [adding, setAdding] = useState(false);
+  const today = Rules.today(state);
+  const egg = state.chara;
+
+  return (
+    <div className="relative mx-auto flex min-h-dvh max-w-[430px] flex-col overflow-hidden bg-card">
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={step}
+          className="flex flex-1 flex-col"
+          initial={{ opacity: 0, x: 24 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: -24 }}
+          transition={{ duration: 0.2 }}
+        >
+          {step === 0 && (
+            <SceneStep
+              art={
+                <div className="relative">
+                  <Sparkle className="top-2 -left-6" />
+                  <Sparkle className="top-10 -right-8" />
+                  <Sparkle className="-top-6 right-2" />
+                  <CharaArt chara={egg} className="w-[150px]" />
+                </div>
+              }
+              title="卵がとどいたよ！"
+              text={
+                <>
+                  この卵は、あなたががんばると育ちます。
+                  <br />
+                  {CONFIG.EGG_DAYS}日つづけて、その日のタスクを
+                  <br />
+                  ぜんぶ終わらせると…？
+                </>
+              }
+              step={0}
+              button="うけとる"
+              onNext={() => setStep(1)}
+            />
+          )}
+
+          {step === 1 && (
+            <div className="flex flex-1 flex-col px-6 pt-[calc(env(safe-area-inset-top)+28px)] pb-[calc(env(safe-area-inset-bottom)+24px)]">
+              <p className="text-right text-xs font-bold text-mute">2 / 3</p>
+              <h1 className="mt-2 mb-5 text-[24px] font-black">{CONFIG.EGG_DAYS}日つづけたら うまれる！</h1>
+              <ol className="space-y-2.5">
+                {['卵がとどく', 'ひびが入る', 'もうすぐ…！'].map((t, i) => (
+                  <li key={t} className="flex items-center gap-3 rounded-[20px] border border-line bg-card px-4 py-3 shadow-[0_2px_6px_rgb(31_41_69/0.08)]">
+                    <CharaArt chara={{ ...egg, hatched: false, eggDays: i }} className="w-11 shrink-0" />
+                    <span>
+                      <span className="block text-[11px] font-bold text-blue">{i + 1}日目</span>
+                      <span className="block font-black">{t}</span>
+                      <span className="block text-[11px] text-mute">その日のタスクをぜんぶ完了</span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+              <div className="mt-4 rounded-[20px] bg-[#fff4e0] px-4 py-3 text-[13px]">
+                <p className="font-black text-[#b26a00]">卵のあいだにサボると…？</p>
+                <p className="mt-1 text-ink2">
+                  卵が割れて、新しい卵からやり直し。
+                  <br />
+                  うまれたあとは、サボるとLvが下がるよ。
+                </p>
+              </div>
+              <div className="mt-auto pt-6">
+                <Dots step={1} />
+                <MainButton tone="blue" className="mt-4 w-full" onClick={() => setAdding(true)}>
+                  さいしょのタスクを入れる
+                </MainButton>
+                <button type="button" onClick={() => setStep(2)} className="mt-3 w-full text-center text-xs font-bold text-mute">
+                  あとで入れる
+                </button>
+              </div>
+              <Sheet open={adding} onClose={() => setAdding(false)} title="タスクを追加">
+                {adding && (
+                  <TaskForm
+                    task={null}
+                    today={today}
+                    onDone={() => {
+                      setAdding(false);
+                      setStep(2);
+                    }}
+                  />
+                )}
+              </Sheet>
+            </div>
+          )}
+
+          {step === 2 && (
+            <SceneStep
+              art={
+                <div className="relative">
+                  <span className="absolute -top-10 left-[110px] rounded-full bg-white px-3 py-1 text-xs font-bold whitespace-nowrap shadow-[var(--shadow-float)]">
+                    コトコト…
+                  </span>
+                  <div className="origin-bottom animate-[egg-rock_2.4s_ease-in-out_infinite]">
+                    <CharaArt chara={egg} className="w-[150px]" />
+                  </div>
+                </div>
+              }
+              title="さあ、はじめよう！"
+              text={
+                <>
+                  タスクを終わらせるたびに <BangBadge size={16} /> がたまって、
+                  <br />
+                  卵があたたまっていくよ。
+                  <br />
+                  まずは今日のタスクを1つ入れてみよう。
+                </>
+              }
+              chips={
+                <div className="flex justify-center gap-1.5">
+                  {Array.from({ length: CONFIG.EGG_DAYS }, (_, i) => (
+                    <span
+                      key={i}
+                      className={`rounded-full px-3 py-1 text-[11px] font-bold ${i === 0 ? 'bg-blue-strong text-white' : 'bg-bg text-mute'}`}
+                    >
+                      {i + 1}日目{i === 0 ? '・今日' : ''}
+                    </span>
+                  ))}
+                </div>
+              }
+              step={2}
+              button="はじめる"
+              onNext={onDone}
+            />
+          )}
+        </motion.div>
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function SceneStep({
+  art,
+  title,
+  text,
+  chips,
+  step,
+  button,
+  onNext,
+}: {
+  art: ReactNode;
+  title: string;
+  text: ReactNode;
+  chips?: ReactNode;
+  step: number;
+  button: string;
+  onNext: () => void;
+}) {
+  return (
+    <div className="flex flex-1 flex-col bg-[#cdebc2]">
+      <div className="relative min-h-[380px] flex-1 overflow-hidden bg-gradient-to-b from-[#bcdcff] to-[#fff0db]">
+        <img src={SCENE_SRC} alt="" aria-hidden="true" className="absolute inset-x-0 bottom-[-46%] w-full" draggable={false} />
+        <div className="absolute inset-x-0 bottom-[14%] flex justify-center">{art}</div>
+      </div>
+      <div className="relative -mt-8 rounded-t-[32px] bg-card px-6 pt-7 pb-[calc(env(safe-area-inset-bottom)+24px)] text-center">
+        <h1 className="text-[22px] font-black">{title}</h1>
+        <p className="mt-2 text-[13px] leading-relaxed text-sub">{text}</p>
+        {chips && <div className="mt-4">{chips}</div>}
+        <Dots step={step} className="mt-5" />
+        <MainButton tone="blue" className="mt-4 w-full" onClick={onNext}>
+          {button}
+        </MainButton>
+      </div>
+    </div>
+  );
+}
+
+function Dots({ step, className = '' }: { step: number; className?: string }) {
+  return (
+    <div className={`flex justify-center gap-1.5 ${className}`} aria-label={`${step + 1} / 3`}>
+      {[0, 1, 2].map((i) => (
+        <span key={i} className={`h-1.5 rounded-full transition-all ${i === step ? 'w-5 bg-blue-strong' : 'w-1.5 bg-line'}`} />
+      ))}
+    </div>
+  );
+}
+
+function Sparkle({ className }: { className: string }) {
+  return (
+    <svg viewBox="0 0 20 20" className={`absolute size-4 text-[#3a4aa8] ${className}`} aria-hidden="true">
+      <path d="M10 1c.6 4.8 3.2 7.6 9 9-5.8 1.4-8.4 4.2-9 9-.6-4.8-3.2-7.6-9-9 5.8-1.4 8.4-4.2 9-9z" fill="currentColor" />
+    </svg>
+  );
+}

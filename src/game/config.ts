@@ -47,16 +47,16 @@ export const CONFIG = {
   // 姿の段階。minLv 以上で その段階になる
   STAGES: [
     { id: 'egg', name: '卵', minLv: 0 },
-    { id: 'baby', name: '幼体', minLv: 1 },
-    { id: 'adult', name: '成体', minLv: 10 },
-    { id: 'final', name: '最終形態', minLv: 30 },
+    { id: 'baby', name: 'ベビー', minLv: 1 },
+    { id: 'adult', name: 'おとな', minLv: 10 },
+    { id: 'final', name: 'さいごの姿', minLv: 30 },
   ] as Stage[],
 
   // Lvが下がったとき、姿も前の段階に戻るか（仮）
   STAGE_GOES_BACK: true,
 
-  // 決まったタグ（自分では作れない）（仮）
-  TAGS: ['勉強', '生活', '運動', '睡眠', 'その他'],
+  // 決まったタグ（自分では作れない）。Figma「画面案 v3実験」のタグ
+  TAGS: ['仕事', '運動', '勉強', '生活', '家事', '買い物', '趣味', 'その他'],
 
   // キャラの種類（仮）。絵ができたら public/images/chara/<id>/ に置く
   // 何が生まれるかは、いまは「卵からランダム」（仮）
@@ -73,11 +73,19 @@ export const CONFIG = {
   HOME_VISIBLE_ITEMS: 4,
 };
 
-// タグの色（タスクの左の印に使う）
-export const TAG_COLORS: Record<string, string> = {
-  勉強: '#7CC6F2',
-  生活: '#5BBF95',
-  運動: '#FF9F5A',
-  睡眠: '#9C8CF0',
-  その他: '#B9B3A8',
+// タグの色（Figma「画面案 v3実験」）。bg = 下地、fg = 文字
+export const TAG_STYLE: Record<string, { bg: string; fg: string }> = {
+  仕事: { bg: '#e3ecff', fg: '#2f5bd8' },
+  運動: { bg: '#e1f5d8', fg: '#2e7d32' },
+  勉強: { bg: '#eee6ff', fg: '#6b4bd6' },
+  生活: { bg: '#fff0dc', fg: '#b26a00' },
+  家事: { bg: '#dff4f2', fg: '#127a70' },
+  買い物: { bg: '#ffe6ee', fg: '#b83c68' },
+  趣味: { bg: '#fff5cc', fg: '#8a6a00' },
+  その他: { bg: '#eceff4', fg: '#5b6475' },
+  睡眠: { bg: '#e6e9ff', fg: '#4b57b5' }, // 前のタグ（もう選べないが、前に作ったタスクのため残す）
 };
+
+export function tagStyle(tag: string) {
+  return TAG_STYLE[tag] ?? TAG_STYLE['その他'];
+}

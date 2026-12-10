@@ -115,6 +115,7 @@ export interface TaskInput {
   due: DateStr | null;
   tag: string;
   size: Size;
+  time?: string | null;
 }
 
 export function addTask(state: GameState, input: TaskInput) {
@@ -137,6 +138,7 @@ export interface RoutineInput {
   days: number[];
   tag: string;
   size: Size;
+  time?: string | null;
 }
 
 export function addRoutine(state: GameState, input: RoutineInput) {

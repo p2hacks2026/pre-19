@@ -2,48 +2,41 @@
 // RoutineTab.tsx  ルーティン＋習慣タブ
 // 上で「ルーティン｜習慣」を切り替える
 //
-// ルーティン: 曜日ごとに決まってやること。登録した曜日のホームに自動で並ぶ
-//   今日の曜日を大きく、前後1日を半透明で見せる。左右にスワイプで曜日を移動
-//   この画面では閲覧と達成／できなかっただけ。追加・編集は各曜日の⚙から
+// ルーティン（Figma「画面案 v3実験」の毎週のスケジュール）:
+//   毎週くりかえすスケジュールを曜日ごとに組む。上の曜日を押すとその曜日の一覧（件数つき）
+//   行は時刻つき（早い順）。行を押すと編集。点線の枠か「〇曜にルーティンを追加」で追加
+//   「他の曜日からコピー」で、別の曜日の内容をこの曜日にも入れる
+//   達成の記録はホームの「タスク」シート（ルーティン）から
 // 習慣: いい習慣は＋、やめたい習慣は−（−は記録だけ。キャラは責めない）
 // =============================================================
 
 import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
-import { ItemRow } from '../components/ItemRow';
-import { Choice, Empty, Field, inputClass, MainButton, PageTitle, Sheet, SizePicker, TagDot, TagPicker } from '../components/ui';
+import { Icon } from '../components/icons';
+import { Choice, Empty, Field, inputClass, MainButton, Segmented, Sheet, SizePicker, TagChip, TagPicker, TimeField } from '../components/ui';
 import { CONFIG } from '../game/config';
-import { addDays, WEEKDAYS, weekdayOf } from '../game/date';
+import { timeKey, WEEKDAYS, weekdayOf } from '../game/date';
 import * as Rules from '../game/rules';
 import type { GameState, Routine } from '../game/types';
 import { act, useGame } from '../store';
 
 type Mode = 'routine' | 'habit';
+const WEEK = [1, 2, 3, 4, 5, 6, 0]; // 月曜はじまり
 
 export function RoutineTab() {
   const [mode, setMode] = useState<Mode>('routine');
   return (
-    <div className="space-y-4">
-      <PageTitle>{mode === 'routine' ? 'ルーティン' : '習慣'}</PageTitle>
-      <div className="relative grid grid-cols-2 rounded-full bg-card p-1 shadow-[var(--shadow-soft)]">
-        {(['routine', 'habit'] as const).map((m) => (
-          <button
-            key={m}
-            type="button"
-            onClick={() => setMode(m)}
-            aria-pressed={mode === m}
-            className={`relative rounded-full py-2 font-black transition-colors ${mode === m ? 'text-white' : 'text-sub'}`}
-          >
-            {mode === m && (
-              <motion.span
-                layoutId="routine-mode"
-                className={`absolute inset-0 rounded-full ${m === 'routine' ? 'bg-main' : 'bg-lavender'}`}
-                transition={{ type: 'spring', stiffness: 500, damping: 38 }}
-              />
-            )}
-            <span className="relative">{m === 'routine' ? 'ルーティン' : '習慣'}</span>
-          </button>
-        ))}
+    <div className="px-5 pt-[calc(env(safe-area-inset-top)+16px)]">
+      <div className="mb-5">
+        <Segmented
+          id="routine-mode"
+          value={mode}
+          onChange={setMode}
+          options={[
+            { value: 'routine', label: 'ルーティン' },
+            { value: 'habit', label: '習慣' },
+          ]}
+        />
       </div>
       {mode === 'routine' ? <Routines /> : <Habits />}
     </div>
@@ -52,197 +45,137 @@ export function RoutineTab() {
 
 // ---------- ルーティン ----------
 
+function routinesOn(state: GameState, wd: number) {
+  return state.routines.filter((r) => r.days.includes(wd)).sort((a, b) => timeKey(a.time).localeCompare(timeKey(b.time)));
+}
+
 function Routines() {
   const state = useGame();
   const today = Rules.today(state);
-  const todayWd = weekdayOf(today);
-  const [offset, setOffset] = useState(0); // 今日から何日ずらして見ているか（-3〜+3）
-  const [dir, setDir] = useState(0);
-  const [editDay, setEditDay] = useState<number | null>(null);
-
-  const go = (d: number) => {
-    const next = Math.max(-3, Math.min(3, offset + d));
-    if (next === offset) return;
-    setDir(d);
-    setOffset(next);
-  };
-  const wd = (todayWd + offset + 7) % 7;
+  const [wd, setWd] = useState(() => weekdayOf(today));
+  const [editing, setEditing] = useState<Routine | 'new' | null>(null);
+  const [copyOpen, setCopyOpen] = useState(false);
+  const list = routinesOn(state, wd);
+  const isToday = wd === weekdayOf(today);
+  const log = state.routineLog[today] ?? {};
 
   return (
     <>
-      <div className="relative flex items-stretch justify-center gap-2">
-        <SideDay state={state} wd={(wd + 6) % 7} onClick={() => go(-1)} disabled={offset <= -3} />
-        <div className="relative min-w-0 flex-[3]">
-          <AnimatePresence mode="popLayout" initial={false} custom={dir}>
-            <motion.div
-              key={offset}
-              custom={dir}
-              variants={{
-                enter: (d: number) => ({ x: d * 60, opacity: 0 }),
-                center: { x: 0, opacity: 1 },
-                exit: (d: number) => ({ x: d * -60, opacity: 0 }),
-              }}
-              initial="enter"
-              animate="center"
-              exit="exit"
-              transition={{ type: 'spring', stiffness: 420, damping: 36 }}
-              drag="x"
-              dragConstraints={{ left: 0, right: 0 }}
-              dragElastic={0.3}
-              dragDirectionLock
-              onDragEnd={(_, info) => {
-                if (info.offset.x < -60) go(1);
-                else if (info.offset.x > 60) go(-1);
-              }}
-              className="touch-pan-y"
-            >
-              <DayCard
-                state={state}
-                wd={wd}
-                isToday={offset === 0}
-                dateStr={addDays(today, offset)}
-                onEdit={() => setEditDay(wd)}
-              />
-            </motion.div>
-          </AnimatePresence>
-        </div>
-        <SideDay state={state} wd={(wd + 1) % 7} onClick={() => go(1)} disabled={offset >= 3} />
-      </div>
-      {offset !== 0 && (
-        <button type="button" onClick={() => go(-offset)} className="mx-auto block rounded-full bg-card px-4 py-1.5 text-sm font-bold shadow-[var(--shadow-soft)]">
-          今日にもどる
-        </button>
-      )}
+      <h1 className="mb-3 text-[22px] font-black">
+        {WEEKDAYS[wd]}曜日 <span className="text-base font-bold text-ink2">・{list.length}件</span>
+      </h1>
 
-      <Sheet open={editDay !== null} onClose={() => setEditDay(null)} title={`${WEEKDAYS[editDay ?? 0]}曜日のルーティン`}>
-        {editDay !== null && <RoutineEditor wd={editDay} />}
+      {/* 曜日 */}
+      <div className="mb-5 flex justify-between gap-1.5" role="tablist" aria-label="曜日">
+        {WEEK.map((d) => {
+          const on = d === wd;
+          return (
+            <button
+              key={d}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => setWd(d)}
+              className={`flex h-[62px] flex-1 flex-col items-center justify-center rounded-2xl border transition-colors ${
+                on ? 'border-blue-strong bg-blue-strong text-white shadow-[0_4px_10px_rgb(10_94_217/0.3)]' : 'border-line bg-card text-ink shadow-[0_2px_6px_rgb(31_41_69/0.08)]'
+              }`}
+            >
+              <span className="text-[17px] font-black">{WEEKDAYS[d]}</span>
+              <span className={`tabular text-[11px] font-bold ${on ? 'text-white/90' : 'text-ink2'}`}>{routinesOn(state, d).length}件</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="relative mb-6 flex items-center justify-between">
+        <span className="flex h-8 items-center gap-1.5 rounded-full border border-line bg-card px-3.5 text-xs font-bold text-ink shadow-[0_2px_6px_rgb(31_41_69/0.08)]">
+          <Icon name="routine" className="size-4 text-blue" />
+          毎週
+        </span>
+        <button type="button" onClick={() => setCopyOpen(!copyOpen)} aria-expanded={copyOpen} className="flex items-center gap-1 text-[13px] font-bold text-blue">
+          <Icon name="copy" className="size-4" />
+          他の曜日からコピー
+        </button>
+        <AnimatePresence>
+          {copyOpen && (
+            <>
+              <div className="fixed inset-0 z-10" onClick={() => setCopyOpen(false)} />
+              <motion.div
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                className="absolute top-full right-0 z-20 mt-2 w-[240px] rounded-[20px] border-[0.5px] border-[#e3e5ed] bg-card p-3 shadow-[var(--shadow-lift)]"
+              >
+                <p className="mb-2 text-xs font-bold text-sub">どの曜日のルーティンを{WEEKDAYS[wd]}曜にも入れる？</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {WEEK.filter((d) => d !== wd).map((d) => {
+                    const n = routinesOn(state, d).filter((r) => !r.days.includes(wd)).length;
+                    return (
+                      <button
+                        key={d}
+                        type="button"
+                        disabled={n === 0}
+                        onClick={() => {
+                          act((s) => {
+                            for (const r of s.routines) if (r.days.includes(d) && !r.days.includes(wd)) r.days = [...r.days, wd].sort();
+                          });
+                          setCopyOpen(false);
+                        }}
+                        className="rounded-full bg-bg px-3 py-1.5 text-sm font-bold disabled:opacity-35"
+                      >
+                        {WEEKDAYS[d]} <span className="text-xs text-mute">{n}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </motion.div>
+            </>
+          )}
+        </AnimatePresence>
+      </div>
+
+      <ul className="space-y-3">
+        <AnimatePresence initial={false}>
+          {list.map((r) => {
+            const st = isToday ? log[r.id] : undefined;
+            return (
+              <motion.li key={r.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                <button
+                  type="button"
+                  onClick={() => setEditing(r)}
+                  className="flex h-[54px] w-full items-center gap-3 rounded-full border border-line bg-card px-5 text-left shadow-[0_2px_4px_rgb(31_41_69/0.08)] transition-colors hover:bg-[#fafbfd]"
+                >
+                  <span className="tabular w-[46px] shrink-0 text-[15px] font-black text-blue-strong">{r.time ?? '—'}</span>
+                  <span className={`min-w-0 flex-1 truncate text-base ${st ? 'text-mute line-through' : 'text-ink'}`}>{r.name}</span>
+                  <TagChip tag={r.tag} />
+                  {st === 'done' && <Icon name="check" className="size-4 text-ok" strokeWidth={2.4} />}
+                </button>
+              </motion.li>
+            );
+          })}
+        </AnimatePresence>
+        <li>
+          <button
+            type="button"
+            onClick={() => setEditing('new')}
+            aria-label={`${WEEKDAYS[wd]}曜にルーティンを追加`}
+            className="h-[54px] w-full rounded-full border-2 border-dashed border-[#c9ceda] text-sm font-bold text-mute hover:bg-bg"
+          >
+            {list.length ? '' : 'まだありません。ここを押して追加'}
+          </button>
+        </li>
+      </ul>
+
+      <MainButton className="mt-8 flex w-full items-center justify-center gap-1.5" onClick={() => setEditing('new')}>
+        <Icon name="plus" className="size-5" strokeWidth={2.6} />
+        {WEEKDAYS[wd]}曜にルーティンを追加
+      </MainButton>
+      <p className="mt-3 text-center text-[11px] text-mute">終わったかどうかは、ホームの「タスク」→「ルーティン」で記録</p>
+
+      <Sheet open={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'ルーティンを追加' : 'ルーティンを編集'}>
+        {editing !== null && <RoutineForm routine={editing === 'new' ? null : editing} wd={wd} onDone={() => setEditing(null)} />}
       </Sheet>
     </>
-  );
-}
-
-function routinesOn(state: GameState, wd: number) {
-  return state.routines.filter((r) => r.days.includes(wd));
-}
-
-function SideDay({ state, wd, onClick, disabled }: { state: GameState; wd: number; onClick: () => void; disabled: boolean }) {
-  const list = routinesOn(state, wd);
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      aria-label={`${WEEKDAYS[wd]}曜日を見る`}
-      className="flex w-12 flex-col items-center gap-2 rounded-3xl bg-card py-4 opacity-50 transition-opacity hover:opacity-80 disabled:invisible"
-    >
-      <span className="text-lg font-black">{WEEKDAYS[wd]}</span>
-      <span className="tabular text-xs text-sub">{list.length}件</span>
-      <span className="mt-auto flex flex-col gap-1">
-        {list.slice(0, 5).map((r) => (
-          <TagDot key={r.id} tag={r.tag} />
-        ))}
-      </span>
-    </button>
-  );
-}
-
-function DayCard({
-  state,
-  wd,
-  isToday,
-  dateStr,
-  onEdit,
-}: {
-  state: GameState;
-  wd: number;
-  isToday: boolean;
-  dateStr: string;
-  onEdit: () => void;
-}) {
-  const list = routinesOn(state, wd);
-  const log = state.routineLog[dateStr] ?? {};
-  return (
-    <section className="rounded-3xl bg-card p-4 shadow-[var(--shadow-soft)]">
-      <div className="mb-3 flex items-center gap-2">
-        <span className="text-2xl font-black">{WEEKDAYS[wd]}曜日</span>
-        {isToday && <span className="rounded-full bg-main-light px-2 py-0.5 text-xs font-black text-main-dark">今日</span>}
-        <button
-          type="button"
-          onClick={onEdit}
-          aria-label={`${WEEKDAYS[wd]}曜日のルーティンを編集`}
-          className="ml-auto grid size-9 place-items-center rounded-full bg-bg text-lg hover:bg-line"
-        >
-          ⚙
-        </button>
-      </div>
-      {list.length ? (
-        <ul className="space-y-2">
-          {list.map((r) => (
-            <li key={r.id}>
-              <ItemRow
-                name={r.name}
-                tag={r.tag}
-                size={r.size}
-                status={isToday ? (log[r.id] ?? 'todo') : 'todo'}
-                meta={`${r.tag}・${dayLabel(r.days)}`}
-                onStatus={isToday ? (next, rect) => act((s) => Rules.setStatus(s, { type: 'routine', id: r.id }, next), rect) : undefined}
-              />
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <Empty>この曜日のルーティンはありません。⚙ から追加</Empty>
-      )}
-      {!isToday && list.length > 0 && <p className="mt-2 text-center text-xs text-sub">記録できるのは今日の分だけ</p>}
-    </section>
-  );
-}
-
-function dayLabel(days: number[]) {
-  if (days.length === 7) return '毎日';
-  if (days.join() === '1,2,3,4,5') return '平日';
-  if (days.join() === '0,6') return '土日';
-  return [...days].sort().map((d) => WEEKDAYS[d]).join('・');
-}
-
-function RoutineEditor({ wd }: { wd: number }) {
-  const state = useGame();
-  const [editing, setEditing] = useState<Routine | 'new' | null>(null);
-  const list = routinesOn(state, wd);
-
-  if (editing) {
-    return <RoutineForm routine={editing === 'new' ? null : editing} wd={wd} onDone={() => setEditing(null)} />;
-  }
-  return (
-    <div className="space-y-3">
-      {list.length ? (
-        <ul className="space-y-2">
-          {list.map((r) => (
-            <li key={r.id}>
-              <button
-                type="button"
-                onClick={() => setEditing(r)}
-                className="flex w-full items-center gap-3 rounded-2xl bg-bg px-4 py-3 text-left hover:bg-line"
-              >
-                <TagDot tag={r.tag} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-bold">{r.name}</span>
-                  <span className="text-xs text-sub">
-                    {dayLabel(r.days)}・驚き{CONFIG.SIZE_LABEL[r.size]}
-                  </span>
-                </span>
-                <span className="text-sub">✎</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <Empty>まだありません</Empty>
-      )}
-      <MainButton className="w-full" onClick={() => setEditing('new')}>
-        ＋ ルーティンを追加
-      </MainButton>
-    </div>
   );
 }
 
@@ -251,6 +184,7 @@ function RoutineForm({ routine, wd, onDone }: { routine: Routine | null; wd: num
   const [days, setDays] = useState<number[]>(routine?.days ?? [wd]);
   const [tag, setTag] = useState(routine?.tag ?? CONFIG.TAGS[0]);
   const [size, setSize] = useState(routine?.size ?? 's');
+  const [time, setTime] = useState(routine?.time ?? '');
 
   const toggle = (d: number) => setDays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d].sort()));
 
@@ -260,7 +194,7 @@ function RoutineForm({ routine, wd, onDone }: { routine: Routine | null; wd: num
       onSubmit={(e) => {
         e.preventDefault();
         if (!name.trim() || !days.length) return;
-        const input = { name: name.trim(), days, tag, size };
+        const input = { name: name.trim(), days, tag, size, time: time || null };
         act((s) => {
           if (routine) Rules.updateRoutine(s, routine.id, input);
           else Rules.addRoutine(s, input);
@@ -268,60 +202,65 @@ function RoutineForm({ routine, wd, onDone }: { routine: Routine | null; wd: num
         onDone();
       }}
     >
-      <Field label="なまえ">
-        <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} placeholder="例: 歯みがき" maxLength={40} autoFocus required />
+      <Field label="内容">
+        <input
+          className={inputClass}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="例：朝のストレッチ"
+          maxLength={40}
+          autoFocus={!routine}
+          required
+        />
       </Field>
-      <Field label="やる曜日">
-        <div className="flex gap-1.5">
-          {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+      <Field label="タグ（テンプレ）">
+        <TagPicker value={tag} onChange={setTag} />
+      </Field>
+      <Field label="くりかえす曜日">
+        <div className="flex justify-between gap-1">
+          {WEEK.map((d) => (
             <button
               key={d}
               type="button"
               onClick={() => toggle(d)}
               aria-pressed={days.includes(d)}
-              className={`grid size-10 place-items-center rounded-full font-black transition-colors ${
-                days.includes(d) ? 'bg-main text-white' : 'bg-bg text-sub'
+              className={`grid size-10 place-items-center rounded-full text-sm font-black transition-colors ${
+                days.includes(d) ? 'bg-ink text-white' : 'bg-bg text-ink2'
               }`}
             >
               {WEEKDAYS[d]}
             </button>
           ))}
         </div>
-        <div className="flex gap-2 pt-1 text-xs">
-          <button type="button" className="rounded-full bg-bg px-3 py-1 font-bold" onClick={() => setDays([0, 1, 2, 3, 4, 5, 6])}>
+        <div className="flex gap-2 text-xs">
+          <button type="button" className="rounded-full bg-bg px-3 py-1 font-bold text-ink2" onClick={() => setDays([0, 1, 2, 3, 4, 5, 6])}>
             毎日
           </button>
-          <button type="button" className="rounded-full bg-bg px-3 py-1 font-bold" onClick={() => setDays([1, 2, 3, 4, 5])}>
+          <button type="button" className="rounded-full bg-bg px-3 py-1 font-bold text-ink2" onClick={() => setDays([1, 2, 3, 4, 5])}>
             平日
           </button>
         </div>
-      </Field>
-      <Field label="タグ">
-        <TagPicker value={tag} onChange={setTag} />
+        <TimeField value={time} onChange={setTime} />
       </Field>
       <Field label="驚きレベル">
         <SizePicker value={size} onChange={setSize} />
       </Field>
-      <div className="flex gap-2 pt-2">
-        <MainButton tone="sub" onClick={onDone}>
-          もどる
-        </MainButton>
-        {routine && (
-          <MainButton
-            tone="danger"
-            onClick={() => {
-              if (!confirm(`「${routine.name}」を削除しますか？`)) return;
-              act((s) => Rules.deleteRoutine(s, routine.id));
-              onDone();
-            }}
-          >
-            削除
-          </MainButton>
-        )}
-        <MainButton type="submit" className="flex-1" disabled={!name.trim() || !days.length}>
-          {routine ? '保存' : '追加'}
-        </MainButton>
-      </div>
+      <MainButton type="submit" className="w-full" disabled={!name.trim() || !days.length}>
+        {routine ? '保存する' : '追加する'}
+      </MainButton>
+      {routine && (
+        <button
+          type="button"
+          onClick={() => {
+            act((s) => Rules.deleteRoutine(s, routine.id));
+            onDone();
+          }}
+          className="flex items-center gap-1.5 text-sm font-bold text-[#a3485a]"
+        >
+          <Icon name="trash" className="size-4" />
+          このルーティンを削除
+        </button>
+      )}
     </form>
   );
 }
@@ -336,16 +275,17 @@ function Habits() {
 
   return (
     <>
-      <p className="text-sm text-sub">
-        いい習慣は「＋」（1回 +{CONFIG.HABIT_PLUS_BP}BP）、やめたい習慣は「−」を押して記録。−を押してもキャラは責めません。
+      <h1 className="mb-1 text-[22px] font-black">習慣</h1>
+      <p className="mb-4 text-sm text-sub">
+        いい習慣は「＋」（1回 +{CONFIG.HABIT_PLUS_BP}BP）、やめたい習慣は「−」で記録。−を押してもキャラは責めません。
       </p>
       {state.habits.length ? (
-        <ul className="space-y-2">
+        <ul className="space-y-2.5">
           {state.habits.map((h) => {
             const rec = log[h.id] ?? { plus: 0, minus: 0 };
             const good = h.type === 'good';
             return (
-              <li key={h.id} className="flex items-center gap-3 rounded-2xl bg-card px-3 py-3 shadow-[var(--shadow-soft)]">
+              <li key={h.id} className="flex items-center gap-3 rounded-[32px] border border-line bg-card py-2.5 pr-3 pl-2.5 shadow-[0_2px_4px_rgb(31_41_69/0.08)]">
                 <button
                   type="button"
                   aria-label={`「${h.name}」を${good ? '＋' : '−'}1`}
@@ -353,22 +293,17 @@ function Habits() {
                     const rect = e.currentTarget.getBoundingClientRect();
                     act((s) => Rules.countHabit(s, h.id, good ? 'plus' : 'minus'), rect);
                   }}
-                  className={`grid size-12 shrink-0 place-items-center rounded-2xl text-2xl font-black text-white transition-transform active:scale-90 ${
-                    good ? 'bg-lavender' : 'bg-sub'
+                  className={`grid size-11 shrink-0 place-items-center rounded-full text-2xl font-black transition-transform active:scale-90 ${
+                    good ? 'bg-lime text-ink' : 'bg-line2 text-ink2'
                   }`}
                 >
                   {good ? '＋' : '−'}
                 </button>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-bold">{h.name}</div>
-                  <div className="text-xs text-sub">{good ? 'いい習慣' : 'やめたい習慣'}</div>
+                  <div className="truncate text-[15px] font-bold">{h.name}</div>
+                  <div className="text-[11px] text-mute">{good ? 'いい習慣' : 'やめたい習慣'}・今日</div>
                 </div>
-                <motion.span
-                  key={good ? rec.plus : rec.minus}
-                  initial={{ scale: 1.4 }}
-                  animate={{ scale: 1 }}
-                  className="tabular text-xl font-black"
-                >
+                <motion.span key={good ? rec.plus : rec.minus} initial={{ scale: 1.4 }} animate={{ scale: 1 }} className="tabular text-xl font-black">
                   {good ? rec.plus : rec.minus}
                   <span className="text-xs text-sub">回</span>
                 </motion.span>
@@ -376,9 +311,9 @@ function Habits() {
                   type="button"
                   aria-label={`「${h.name}」を削除`}
                   onClick={() => confirm(`「${h.name}」を削除しますか？`) && act((s) => Rules.deleteHabit(s, h.id))}
-                  className="grid size-8 place-items-center rounded-full text-sm text-sub hover:bg-bg"
+                  className="grid size-8 place-items-center rounded-full text-mute hover:bg-bg"
                 >
-                  ✕
+                  <Icon name="x" className="size-4" />
                 </button>
               </li>
             );
@@ -387,8 +322,9 @@ function Habits() {
       ) : (
         <Empty>習慣はまだありません</Empty>
       )}
-      <MainButton className="w-full !bg-lavender !shadow-[0_4px_0_#7c6cd0]" onClick={() => setAdding(true)}>
-        ＋ 習慣を追加
+      <MainButton className="mt-6 flex w-full items-center justify-center gap-1.5" onClick={() => setAdding(true)}>
+        <Icon name="plus" className="size-5" strokeWidth={2.6} />
+        習慣を追加
       </MainButton>
       <Sheet open={adding} onClose={() => setAdding(false)} title="習慣を追加">
         {adding && <HabitForm onDone={() => setAdding(false)} />}
@@ -412,19 +348,14 @@ function HabitForm({ onDone }: { onDone: () => void }) {
         onDone();
       }}
     >
-      <Field label="なまえ">
-        <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} placeholder="例: 水を飲む／夜ふかし" maxLength={40} autoFocus required />
+      <Field label="内容">
+        <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} placeholder="例：水を飲む／夜ふかし" maxLength={40} autoFocus required />
       </Field>
       <Field label="種類">
-        <Choice
-          options={['good', 'bad'] as const}
-          value={type}
-          onChange={setType}
-          render={(t) => (t === 'good' ? '＋ いい習慣' : '− やめたい習慣')}
-        />
+        <Choice options={['good', 'bad'] as const} value={type} onChange={setType} render={(t) => (t === 'good' ? '＋ いい習慣' : '− やめたい習慣')} />
       </Field>
       <MainButton type="submit" className="w-full" disabled={!name.trim()}>
-        追加
+        追加する
       </MainButton>
     </form>
   );

@@ -1,121 +1,185 @@
 // =============================================================
-// Tasks.tsx  タスクタブ
+// Tasks.tsx  タスクタブ（Figma「画面案 v3実験」のタスク一覧・追加・編集シート）
 // 1回だけのTodo（毎週などの繰り返しはルーティンへ）
-// いちばん近い〆切を上に大きく出す。タグで絞り込み、期限順・追加順で並べ替え
+//   上に「タスク」と残り件数、右上に「並べ替え」（今日まで／すべて／期限なし／終わった）
+//   タグは一列に並べて、増えたら横にスライド
+//   期限ごとにグループ分けして、今日やるものが一番上
+//   行の「…」で「編集する」「削除する」。右下の＋で追加シート
 // =============================================================
 
 import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
+import { Icon } from '../components/icons';
 import { ItemRow } from '../components/ItemRow';
-import { Choice, Empty, Field, inputClass, MainButton, PageTitle, Sheet, SizePicker, TagLabel, TagPicker } from '../components/ui';
+import { Choice, Empty, Fab, Field, inputClass, MainButton, Sheet, SizePicker, TagPicker, TimeField } from '../components/ui';
 import { CONFIG } from '../game/config';
-import { daysBetween, formatDate } from '../game/date';
+import { addDays, daysBetween, formatDate, parseDate, WEEKDAYS } from '../game/date';
 import * as Rules from '../game/rules';
 import type { Task } from '../game/types';
 import { act, useGame } from '../store';
 
-type Sort = '期限が近い順' | '追加した順';
-type Show = 'まだ' | '終わった' | 'ぜんぶ';
+type Show = '今日まで' | 'すべて' | '期限なし' | '終わった';
+const SHOWS: Show[] = ['すべて', '今日まで', '期限なし', '終わった'];
 
 export function Tasks() {
   const state = useGame();
   const today = Rules.today(state);
-  const [tag, setTag] = useState<string>('ぜんぶ');
-  const [sort, setSort] = useState<Sort>('期限が近い順');
-  const [show, setShow] = useState<Show>('まだ');
+  const [tag, setTag] = useState<string>('すべてのタグ');
+  const [show, setShow] = useState<Show>('すべて');
+  const [sortOpen, setSortOpen] = useState(false);
+  const [menuFor, setMenuFor] = useState<string | null>(null);
   const [editing, setEditing] = useState<Task | 'new' | null>(null);
 
-  let list = state.tasks.filter((t) => tag === 'ぜんぶ' || t.tag === tag);
-  if (show === 'まだ') list = list.filter((t) => t.status === 'todo');
-  if (show === '終わった') list = list.filter((t) => t.status !== 'todo');
-  if (sort === '期限が近い順') {
-    // 期限なしは一番下
-    list = [...list].sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999'));
-  } else {
-    list = [...list].reverse();
-  }
+  // 今日より前に終わったものは「終わった」でだけ見せる
+  const finishedBefore = (t: Task) =>
+    (t.status === 'done' && t.doneDate! < today) || (t.status === 'failed' && t.failedDate! < today);
 
-  // いちばん近い〆切（まだのもの）
-  const nearest = state.tasks
-    .filter((t) => t.status === 'todo' && t.due)
-    .sort((a, b) => a.due!.localeCompare(b.due!))[0];
+  let list = state.tasks.filter((t) => tag === 'すべてのタグ' || t.tag === tag);
+  if (show === '終わった') list = list.filter((t) => t.status !== 'todo');
+  else list = list.filter((t) => !finishedBefore(t));
+  if (show === '今日まで') list = list.filter((t) => t.due && t.due <= today);
+  if (show === '期限なし') list = list.filter((t) => !t.due);
+
+  const left = state.tasks.filter((t) => t.status === 'todo').length;
+  const groups = groupByDue(list, today, show === '終わった');
+  const tags = ['すべてのタグ', ...CONFIG.TAGS];
 
   return (
-    <div className="space-y-4">
-      <PageTitle
-        right={
-          <MainButton className="!px-4 !py-2 text-sm" onClick={() => setEditing('new')}>
-            ＋ 追加
-          </MainButton>
-        }
-      >
-        タスク
-      </PageTitle>
-
-      {nearest && <Deadline task={nearest} today={today} />}
-
-      <div className="space-y-2">
-        <div className="-mx-4 overflow-x-auto px-4">
-          <Choice
-            options={['ぜんぶ', ...CONFIG.TAGS]}
-            value={tag}
-            onChange={setTag}
-            render={(t) => (t === 'ぜんぶ' ? t : <TagLabel tag={t} />)}
-          />
-        </div>
-        <div className="flex items-center justify-between gap-2 text-sm">
-          <select
-            value={show}
-            onChange={(e) => setShow(e.target.value as Show)}
-            className="rounded-full bg-card px-3 py-1.5 font-bold shadow-[var(--shadow-soft)]"
-            aria-label="表示するタスク"
+    <div className="px-5 pt-[calc(env(safe-area-inset-top)+20px)]">
+      <div className="mb-3 flex items-center justify-between">
+        <h1 className="text-[26px] font-black">
+          タスク <span className="text-sm font-bold text-mute">のこり{left}件</span>
+        </h1>
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setSortOpen(!sortOpen)}
+            aria-expanded={sortOpen}
+            className="flex h-[30px] items-center gap-1 rounded-full border border-line bg-card pr-3.5 pl-3 text-xs font-bold text-blue shadow-[var(--shadow-soft)]"
           >
-            <option>まだ</option>
-            <option>終わった</option>
-            <option>ぜんぶ</option>
-          </select>
-          <select
-            value={sort}
-            onChange={(e) => setSort(e.target.value as Sort)}
-            className="rounded-full bg-card px-3 py-1.5 font-bold shadow-[var(--shadow-soft)]"
-            aria-label="並べ替え"
-          >
-            <option>期限が近い順</option>
-            <option>追加した順</option>
-          </select>
+            <Icon name="sort" className="size-4" />
+            {show === 'すべて' ? '並べ替え' : show}
+          </button>
+          <AnimatePresence>
+            {sortOpen && (
+              <>
+                <div className="fixed inset-0 z-10" onClick={() => setSortOpen(false)} />
+                <Menu className="right-0">
+                  {SHOWS.map((o) => (
+                    <MenuItem
+                      key={o}
+                      active={show === o}
+                      onClick={() => {
+                        setShow(o);
+                        setSortOpen(false);
+                      }}
+                    >
+                      {o === 'すべて' ? 'すべて（期限順）' : o}
+                    </MenuItem>
+                  ))}
+                </Menu>
+              </>
+            )}
+          </AnimatePresence>
         </div>
       </div>
 
-      {list.length ? (
-        <motion.ul layout className="space-y-2">
-          <AnimatePresence initial={false}>
-            {list.map((t) => (
-              <motion.li key={t.id} layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-                <ItemRow
-                  name={t.name}
-                  tag={t.tag}
-                  size={t.size}
-                  status={t.status}
-                  meta={<DueText task={t} today={today} />}
-                  onStatus={(next, rect) => act((s) => Rules.setStatus(s, { type: 'task', id: t.id }, next), rect)}
-                  trailing={
-                    <button
-                      type="button"
-                      onClick={() => setEditing(t)}
-                      aria-label={`「${t.name}」を編集`}
-                      className="grid size-9 shrink-0 place-items-center rounded-full text-sub hover:bg-bg"
+      {/* タグ（横にスライド） */}
+      <div className="no-scrollbar -mx-5 mb-4 flex gap-1.5 overflow-x-auto px-5 pb-1">
+        {tags.map((t) => (
+          <button
+            key={t}
+            type="button"
+            onClick={() => setTag(t)}
+            aria-pressed={tag === t}
+            className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors ${
+              tag === t ? 'bg-blue text-white' : 'bg-card text-ink2 hover:bg-bg'
+            }`}
+          >
+            {t}
+          </button>
+        ))}
+      </div>
+
+      {groups.length ? (
+        <div className="space-y-2">
+          {groups.map((g) => (
+            <section key={g.key} className="space-y-2">
+              <h2 className="flex items-baseline gap-1.5 pt-1">
+                <span className={`text-[13px] font-black ${g.late ? 'text-ng' : 'text-ink2'}`}>{g.label}</span>
+                <span className="text-xs text-mute">{g.key === 'today' ? `のこり${g.left}件` : `${g.tasks.length}件`}</span>
+              </h2>
+              <motion.ul layout className="space-y-2">
+                <AnimatePresence initial={false}>
+                  {g.tasks.map((t) => (
+                    <motion.li
+                      key={t.id}
+                      layout
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, height: 0 }}
+                      className="relative"
                     >
-                      ✎
-                    </button>
-                  }
-                />
-              </motion.li>
-            ))}
-          </AnimatePresence>
-        </motion.ul>
+                      <ItemRow
+                        name={t.name}
+                        tag={t.tag}
+                        status={t.status}
+                        meta={dueText(t, today)}
+                        onStatus={(next, rect) => act((s) => Rules.setStatus(s, { type: 'task', id: t.id }, next), rect)}
+                        trailing={
+                          <button
+                            type="button"
+                            onClick={() => setMenuFor(menuFor === t.id ? null : t.id)}
+                            aria-label={`「${t.name}」のメニュー`}
+                            aria-expanded={menuFor === t.id}
+                            className={`-mr-1 grid size-8 shrink-0 place-items-center rounded-full text-[#6b6b72] ${menuFor === t.id ? 'bg-bg' : 'hover:bg-bg'}`}
+                          >
+                            <Icon name="more" className="size-5" />
+                          </button>
+                        }
+                      />
+                      <AnimatePresence>
+                        {menuFor === t.id && (
+                          <>
+                            <div className="fixed inset-0 z-10" onClick={() => setMenuFor(null)} />
+                            <Menu className="right-2 top-[calc(100%-10px)]">
+                              <MenuItem
+                                icon="pencil"
+                                onClick={() => {
+                                  setMenuFor(null);
+                                  setEditing(t);
+                                }}
+                              >
+                                編集する
+                              </MenuItem>
+                              <div className="mx-3.5 h-px bg-[#e2e2e3]" />
+                              <MenuItem
+                                icon="trash"
+                                danger
+                                onClick={() => {
+                                  setMenuFor(null);
+                                  act((s) => Rules.deleteTask(s, t.id));
+                                }}
+                              >
+                                削除する
+                              </MenuItem>
+                            </Menu>
+                          </>
+                        )}
+                      </AnimatePresence>
+                    </motion.li>
+                  ))}
+                </AnimatePresence>
+              </motion.ul>
+            </section>
+          ))}
+          <p className="pt-2 text-center text-[11px] text-mute">右にスワイプで完了・左でできなかった</p>
+        </div>
       ) : (
-        <Empty>{show === 'まだ' ? 'やることはありません。右上の「＋ 追加」から' : 'ここに出すタスクはありません'}</Empty>
+        <Empty>{show === '終わった' ? '終わったタスクはまだありません' : 'やることはありません。右下の ＋ から追加しよう'}</Empty>
       )}
+
+      <Fab label="タスクを追加" onClick={() => setEditing('new')} />
 
       <Sheet open={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'タスクを追加' : 'タスクを編集'}>
         {editing !== null && <TaskForm task={editing === 'new' ? null : editing} today={today} onDone={() => setEditing(null)} />}
@@ -124,52 +188,134 @@ export function Tasks() {
   );
 }
 
-function DueText({ task, today }: { task: Task; today: string }) {
-  if (!task.due) return <>{task.tag}・期限なし</>;
+function Menu({ children, className = '' }: { children: React.ReactNode; className?: string }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: -4, scale: 0.97 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.97 }}
+      transition={{ duration: 0.12 }}
+      className={`absolute z-20 mt-1 flex min-w-[168px] flex-col gap-0.5 rounded-[20px] border-[0.5px] border-[#e3e5ed] bg-card p-1.5 shadow-[var(--shadow-lift)] ${className}`}
+      role="menu"
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+function MenuItem({
+  children,
+  onClick,
+  icon,
+  danger,
+  active,
+}: {
+  children: React.ReactNode;
+  onClick: () => void;
+  icon?: 'pencil' | 'trash';
+  danger?: boolean;
+  active?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      onClick={onClick}
+      className={`flex h-11 items-center gap-2.5 rounded-[14px] px-3.5 text-left text-[15px] font-bold whitespace-nowrap hover:bg-[#f3f3f4] ${
+        danger ? 'text-ng' : active ? 'bg-[#f3f3f4] text-blue' : 'text-[#1c1c1e]'
+      }`}
+    >
+      {icon && <Icon name={icon} className="size-5" />}
+      {children}
+    </button>
+  );
+}
+
+interface Group {
+  key: string;
+  label: string;
+  late?: boolean;
+  tasks: Task[];
+  left: number;
+}
+
+/** 期限ごとに分ける: 期限切れ → 今日 → 明日まで → 12月12日（土）まで … → 期限なし */
+function groupByDue(list: Task[], today: string, newestFirst: boolean): Group[] {
+  const map = new Map<string, Group>();
+  const keyOf = (t: Task) => (!t.due ? 'none' : t.due < today ? 'late' : t.due === today ? 'today' : t.due);
+  for (const t of list) {
+    const k = keyOf(t);
+    if (!map.has(k)) {
+      const label =
+        k === 'none'
+          ? '期限なし'
+          : k === 'late'
+            ? '期限切れ'
+            : k === 'today'
+              ? '今日'
+              : k === addDays(today, 1)
+                ? '明日まで'
+                : `${longDate(k)}まで`;
+      map.set(k, { key: k, label, late: k === 'late', tasks: [], left: 0 });
+    }
+    const g = map.get(k)!;
+    g.tasks.push(t);
+    if (t.status === 'todo') g.left++;
+  }
+  const order = (k: string) => (k === 'late' ? '0' : k === 'today' ? '1' : k === 'none' ? '9' : `2${k}`);
+  const groups = [...map.values()].sort((a, b) => order(a.key).localeCompare(order(b.key)));
+  for (const g of groups) {
+    // まだのものを上に。時間があれば早い順
+    g.tasks.sort(
+      (a, b) =>
+        Number(a.status !== 'todo') - Number(b.status !== 'todo') ||
+        (a.due ?? '').localeCompare(b.due ?? '') ||
+        (a.time ?? '99').localeCompare(b.time ?? '99'),
+    );
+  }
+  return newestFirst ? groups.reverse() : groups;
+}
+
+/** "2026-12-12" → "12月12日（土）" */
+function longDate(d: string) {
+  const x = parseDate(d);
+  return `${x.getMonth() + 1}月${x.getDate()}日（${WEEKDAYS[x.getDay()]}）`;
+}
+
+function dueText(task: Task, today: string) {
+  if (!task.due) return '期限なし';
   const d = daysBetween(today, task.due);
-  const label = d < 0 ? `${-d}日すぎてる` : d === 0 ? '今日まで' : `あと${d}日`;
-  return (
-    <>
-      {task.tag}・{formatDate(task.due)}{' '}
-      <span className={task.status === 'todo' && d <= 1 ? 'font-bold text-coral' : ''}>{label}</span>
-    </>
-  );
+  const time = task.time ? ` ${task.time}` : '';
+  if (task.status === 'done') return `${formatDate(task.doneDate ?? task.due)} に完了`;
+  if (d < 0) return `${-d}日すぎてる（${formatDate(task.due)}）`;
+  if (d === 0) return `今日${time}まで`;
+  if (d === 1) return `明日${time}まで`;
+  const x = parseDate(task.due);
+  return `${x.getMonth() + 1}/${x.getDate()}${time}まで`;
 }
 
-function Deadline({ task, today }: { task: Task; today: string }) {
-  const d = daysBetween(today, task.due!);
-  return (
-    <div className="rounded-3xl bg-coral-light p-4">
-      <div className="text-xs font-bold text-coral">いちばん近い〆切</div>
-      <div className="mt-1 flex items-end justify-between gap-3">
-        <div className="min-w-0">
-          <div className="truncate text-xl font-black">{task.name}</div>
-          <div className="text-sm text-sub">{formatDate(task.due!)}</div>
-        </div>
-        <div className="shrink-0 text-right font-black text-coral">
-          {d < 0 ? (
-            <span className="text-lg">期限切れ</span>
-          ) : d === 0 ? (
-            <span className="text-2xl">今日</span>
-          ) : (
-            <>
-              <span className="text-sm">あと</span>
-              <span className="tabular text-4xl">{d}</span>
-              <span className="text-sm">日</span>
-            </>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
+type DueChoice = '今日' | '明日' | '日付をえらぶ' | '期限なし';
 
-function TaskForm({ task, today, onDone }: { task: Task | null; today: string; onDone: () => void }) {
+/** タスクの追加・編集シートの中身（ホームのシートからも使う） */
+export function TaskForm({ task, today, onDone }: { task: Task | null; today: string; onDone: () => void }) {
+  const tomorrow = addDays(today, 1);
+  const initialChoice: DueChoice = !task
+    ? '今日'
+    : task.due === null
+      ? '期限なし'
+      : task.due === today
+        ? '今日'
+        : task.due === tomorrow
+          ? '明日'
+          : '日付をえらぶ';
   const [name, setName] = useState(task?.name ?? '');
-  const [hasDue, setHasDue] = useState(task ? task.due !== null : true);
-  const [due, setDue] = useState(task?.due ?? today);
+  const [choice, setChoice] = useState<DueChoice>(initialChoice);
+  const [date, setDate] = useState(task?.due && initialChoice === '日付をえらぶ' ? task.due : addDays(today, 2));
+  const [time, setTime] = useState(task?.time ?? '');
   const [tag, setTag] = useState(task?.tag ?? CONFIG.TAGS[0]);
   const [size, setSize] = useState(task?.size ?? 'm');
+
+  const due = choice === '今日' ? today : choice === '明日' ? tomorrow : choice === '日付をえらぶ' ? date : null;
 
   return (
     <form
@@ -177,7 +323,7 @@ function TaskForm({ task, today, onDone }: { task: Task | null; today: string; o
       onSubmit={(e) => {
         e.preventDefault();
         if (!name.trim()) return;
-        const input = { name: name.trim(), due: hasDue ? due : null, tag, size };
+        const input = { name: name.trim(), due, tag, size, time: due && time ? time : null };
         act((s) => {
           if (task) Rules.updateTask(s, task.id, input);
           else Rules.addTask(s, input);
@@ -185,46 +331,46 @@ function TaskForm({ task, today, onDone }: { task: Task | null; today: string; o
         onDone();
       }}
     >
-      <Field label="なまえ">
+      <Field label="内容">
         <input
           className={inputClass}
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="例: 英語のレポート"
+          placeholder="例：レポートを書く"
           maxLength={40}
-          autoFocus
+          autoFocus={!task}
           required
         />
       </Field>
-      <Field label="期限">
-        <div className="flex items-center gap-3">
-          <Choice options={['あり', 'なし'] as const} value={hasDue ? 'あり' : 'なし'} onChange={(v) => setHasDue(v === 'あり')} />
-          {hasDue && <input type="date" className={`${inputClass} !w-auto`} value={due} onChange={(e) => setDue(e.target.value)} required />}
-        </div>
-      </Field>
-      <Field label="タグ">
+      <Field label="タグ（テンプレ）">
         <TagPicker value={tag} onChange={setTag} />
+      </Field>
+      <Field label="期限">
+        <Choice label="期限" options={['今日', '明日', '日付をえらぶ', '期限なし'] as const} value={choice} onChange={setChoice} />
+        {choice === '日付をえらぶ' && (
+          <input type="date" className={inputClass} value={date} min={today} onChange={(e) => e.target.value && setDate(e.target.value)} />
+        )}
+        {due && <TimeField value={time} onChange={setTime} />}
       </Field>
       <Field label="驚きレベル（終わらせたときのキャラの驚き方とBP）">
         <SizePicker value={size} onChange={setSize} />
       </Field>
-      <div className="flex gap-2 pt-2">
-        {task && (
-          <MainButton
-            tone="danger"
-            onClick={() => {
-              if (!confirm(`「${task.name}」を削除しますか？`)) return;
-              act((s) => Rules.deleteTask(s, task.id));
-              onDone();
-            }}
-          >
-            削除
-          </MainButton>
-        )}
-        <MainButton type="submit" className="flex-1" disabled={!name.trim()}>
-          {task ? '保存' : '追加'}
-        </MainButton>
-      </div>
+      <MainButton type="submit" className="w-full" disabled={!name.trim()}>
+        {task ? '保存する' : '追加する'}
+      </MainButton>
+      {task && (
+        <button
+          type="button"
+          onClick={() => {
+            act((s) => Rules.deleteTask(s, task.id));
+            onDone();
+          }}
+          className="flex items-center gap-1.5 text-sm font-bold text-[#a3485a]"
+        >
+          <Icon name="trash" className="size-4" />
+          このタスクを削除
+        </button>
+      )}
     </form>
   );
 }

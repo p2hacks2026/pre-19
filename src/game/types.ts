@@ -14,6 +14,7 @@ export interface Task {
   due: DateStr | null; // 期限（なくてもいい）
   tag: string;
   size: Size; // 驚きレベル
+  time?: string | null; // 時間（"18:00" など。なくてもいい）
   status: Status;
   doneDate: DateStr | null;
   failedDate: DateStr | null;
@@ -25,6 +26,7 @@ export interface Routine {
   days: number[]; // やる曜日（0=日 … 6=土）
   tag: string;
   size: Size;
+  time?: string | null; // 時間（"7:00" など。なくてもいい）
 }
 
 export interface Habit {
@@ -68,7 +70,7 @@ export interface GameState {
   totalDone: number; // これまでに達成した数
   chara: Chara;
   history: PastChara[]; // これまで育てたキャラ（死んだキャラ・割れた卵）
-  settings: { sound: boolean };
+  settings: { sound: boolean; userName?: string };
 }
 
 /** その日のやること1つ（ルーティンかタスク） */

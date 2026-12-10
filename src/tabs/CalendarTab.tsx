@@ -1,16 +1,19 @@
 // =============================================================
-// CalendarTab.tsx  カレンダータブ
-// その日のやることを全部終わらせた日は色を変える。
-// 続いた日は帯でつなげて、連続日数がわかるようにする。
-// タスクの期限をカレンダーに出す（ルーティンは出さない）。
+// CalendarTab.tsx  カレンダータブ（Figma「画面案 v3実験」のカレンダー）
+//   上: 空とキャラ、「〇日連続！」
+//   その日のやることを全部終わらせた日は黄色の帯。続いた日は帯でつなげる
+//   今日は青い丸の枠、えらんだ日は緑の丸。下にその日の記録
 // =============================================================
 
 import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
-import { Card, PageTitle, TagDot } from '../components/ui';
-import { addDays, formatDate, parseDate, toDateStr, WEEKDAYS } from '../game/date';
+import { CharaArt } from '../chara/CharaArt';
+import { CheckCircle } from '../components/ItemRow';
+import { Icon, InfinityMark, SCENE_SRC } from '../components/icons';
+import { TagChip } from '../components/ui';
+import { addDays, parseDate, toDateStr, WEEKDAYS } from '../game/date';
 import * as Rules from '../game/rules';
-import type { GameState } from '../game/types';
+import type { GameState, Status } from '../game/types';
 import { useGame } from '../store';
 
 export function CalendarTab() {
@@ -25,114 +28,130 @@ export function CalendarTab() {
   const weeks = Array.from({ length: 6 }, (_, w) => Array.from({ length: 7 }, (_, d) => addDays(start, w * 7 + d)));
   const monthKey = `${month.y}-${String(month.m + 1).padStart(2, '0')}`;
   const visibleWeeks = weeks.filter((w) => w.some((d) => d.startsWith(monthKey)));
-
-  const cleared = (d: string) => isCleared(state, d);
-  const dueOn = (d: string) => state.tasks.filter((x) => x.due === d);
+  const cleared = (d: string) => d.startsWith(monthKey) && isCleared(state, d);
 
   const move = (n: number) => {
     const d = new Date(month.y, month.m + n, 1);
     setMonth({ y: d.getFullYear(), m: d.getMonth() });
   };
 
-  const clearedCount = Object.keys(state.days).filter((d) => d.startsWith(monthKey) && cleared(d)).length;
-
   return (
-    <div className="space-y-4">
-      <PageTitle>カレンダー</PageTitle>
-      <Card>
-        <div className="mb-3 flex items-center justify-between">
-          <button type="button" onClick={() => move(-1)} aria-label="前の月" className="grid size-9 place-items-center rounded-full hover:bg-bg">
-            ‹
-          </button>
-          <div className="text-center">
-            <div className="text-lg font-black">
-              {month.y}年 {month.m + 1}月
+    <div>
+      {/* 空とキャラ */}
+      <div className="relative h-[230px] overflow-hidden bg-gradient-to-b from-[#bcdcff] to-[#fff0db]" aria-hidden="true">
+        <img src={SCENE_SRC} alt="" className="absolute inset-x-0 top-[-20px] w-full opacity-90" draggable={false} />
+        <div className="absolute top-[22px] left-1/2 w-[200px] -translate-x-1/2">
+          <CharaArt chara={state.chara} face={state.streak > 0 ? 'surprised' : 'normal'} className="w-full" />
+        </div>
+      </div>
+
+      <div className="relative -mt-[26px] rounded-t-[32px] bg-card px-5 pt-4">
+        {/* 連続日数 */}
+        <div className="flex items-center gap-3.5 rounded-[24px] border border-[#a9c8f2] bg-gradient-to-r from-[#fde6cf] via-[#f3ecf4] to-[#cfe2ff] px-4 py-3 shadow-[0_2px_8px_rgb(31_41_69/0.08)]">
+          <span className="grid size-[52px] shrink-0 place-items-center rounded-full border border-[#d6e4f7] bg-white/80">
+            <InfinityMark className="w-[30px]" />
+          </span>
+          <p className="text-[26px] font-black text-ink">
+            {state.streak > 0 ? (
+              <>
+                <span className="tabular">{state.streak}</span>日連続！
+              </>
+            ) : (
+              <span className="text-xl">今日からスタート！</span>
+            )}
+          </p>
+          {state.bestStreak > 0 && <span className="ml-auto text-right text-[11px] font-bold text-ink2">さいこう<br /><span className="tabular">{state.bestStreak}</span>日</span>}
+        </div>
+
+        {/* 月のカレンダー */}
+        <section className="mt-3 rounded-[28px] border border-line bg-card px-4 pt-4 pb-3 shadow-[0_2px_8px_rgb(31_41_69/0.08)]">
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="text-lg font-black">
+              {month.y}年{month.m + 1}月
+            </h2>
+            <div className="flex">
+              <button type="button" onClick={() => move(-1)} aria-label="前の月" className="grid size-9 place-items-center rounded-full text-ink2 hover:bg-bg">
+                <Icon name="back" className="size-5" />
+              </button>
+              <button type="button" onClick={() => move(1)} aria-label="次の月" className="grid size-9 place-items-center rounded-full text-ink2 hover:bg-bg">
+                <Icon name="next" className="size-5" />
+              </button>
             </div>
-            <div className="text-xs text-sub">全部できた日 {clearedCount}日</div>
           </div>
-          <button type="button" onClick={() => move(1)} aria-label="次の月" className="grid size-9 place-items-center rounded-full hover:bg-bg">
-            ›
-          </button>
-        </div>
 
-        <div className="grid grid-cols-7 text-center text-xs font-bold text-sub">
-          {WEEKDAYS.map((w, i) => (
-            <div key={w} className={`py-1 ${i === 0 ? 'text-coral' : ''}`}>
-              {w}
-            </div>
-          ))}
-        </div>
+          <div className="grid grid-cols-7 pb-1 text-center text-[11px] font-bold text-mute">
+            {WEEKDAYS.map((w) => (
+              <div key={w}>{w}</div>
+            ))}
+          </div>
 
-        <div className="space-y-1">
-          {visibleWeeks.map((week) => (
-            <div key={week[0]} className="grid grid-cols-7">
-              {week.map((d, i) => {
-                const inMonth = d.startsWith(monthKey);
-                const on = cleared(d);
-                const left = on && i > 0 && cleared(week[i - 1]);
-                const right = on && i < 6 && cleared(week[i + 1]);
-                const rec = state.days[d];
-                const skipped = rec && rec.total > 0 && rec.done < rec.total;
-                const due = dueOn(d);
-                return (
-                  <button
-                    key={d}
-                    type="button"
-                    onClick={() => setPicked(d)}
-                    aria-label={`${formatDate(d)}${on ? '、全部できた日' : ''}${due.length ? `、期限 ${due.length}件` : ''}`}
-                    className={`relative h-12 ${inMonth ? '' : 'opacity-30'}`}
-                  >
-                    {/* 続いた日をつなぐ帯 */}
-                    {on && (
-                      <span
-                        className={`absolute inset-y-1.5 bg-orange-light ${left ? 'left-0' : 'left-1 rounded-l-full'} ${
-                          right ? 'right-0' : 'right-1 rounded-r-full'
-                        }`}
-                      />
-                    )}
-                    <span
-                      className={`relative mx-auto grid size-9 place-items-center rounded-full text-sm font-bold ${
-                        on ? 'bg-orange text-white' : ''
-                      } ${d === today ? 'ring-2 ring-ink ring-offset-2 ring-offset-card' : ''} ${
-                        d === picked && d !== today ? 'ring-2 ring-main' : ''
-                      }`}
+          <div className="space-y-0.5">
+            {visibleWeeks.map((week) => (
+              <div key={week[0]} className="grid grid-cols-7">
+                {week.map((d, i) => {
+                  const inMonth = d.startsWith(monthKey);
+                  const on = cleared(d);
+                  const left = on && i > 0 && cleared(week[i - 1]);
+                  const right = on && i < 6 && cleared(week[i + 1]);
+                  const isToday = d === today;
+                  const isPicked = d === picked && !isToday;
+                  const due = state.tasks.filter((x) => x.due === d && x.status === 'todo').length;
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => inMonth && setPicked(d)}
+                      disabled={!inMonth}
+                      aria-pressed={d === picked}
+                      aria-label={`${parseDate(d).getMonth() + 1}月${parseDate(d).getDate()}日${on ? '、全部できた日' : ''}${due ? `、期限 ${due}件` : ''}`}
+                      className={`relative h-10 ${inMonth ? '' : 'invisible'}`}
                     >
-                      {parseDate(d).getDate()}
-                    </span>
-                    <span className="absolute inset-x-0 bottom-0 flex justify-center gap-0.5">
-                      {due.slice(0, 3).map((x) => (
-                        <span key={x.id} className={`size-1.5 rounded-full ${x.status === 'done' ? 'bg-main' : 'bg-coral'}`} />
-                      ))}
-                      {skipped && !due.length && <span className="size-1.5 rounded-full bg-line" />}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          ))}
-        </div>
+                      {/* 全部できた日の帯（続いた日はつなげる） */}
+                      {on && (
+                        <span
+                          className={`absolute inset-y-1 bg-streak ${left ? 'left-0' : 'left-0.5 rounded-l-full'} ${right ? 'right-0' : 'right-0.5 rounded-r-full'}`}
+                        />
+                      )}
+                      <span
+                        className={`tabular relative mx-auto grid size-8 place-items-center rounded-full text-[13px] font-bold transition-colors ${
+                          isPicked
+                            ? 'bg-ok text-white'
+                            : isToday
+                              ? 'border-2 border-blue text-blue'
+                              : on
+                                ? 'text-[#5c4a00]'
+                                : d < today
+                                  ? 'text-ink2'
+                                  : 'text-mute'
+                        }`}
+                      >
+                        {parseDate(d).getDate()}
+                      </span>
+                      {due > 0 && <span className="absolute bottom-0 left-1/2 size-1 -translate-x-1/2 rounded-full bg-blue" />}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+          <p className="mt-2 flex items-center gap-3 text-[11px] text-mute">
+            <span className="flex items-center gap-1">
+              <span className="h-2.5 w-5 rounded-full bg-streak" />
+              全部できた日
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="size-1.5 rounded-full bg-blue" />
+              タスクの期限
+            </span>
+          </p>
+        </section>
 
-        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-sub">
-          <span className="flex items-center gap-1">
-            <span className="size-3 rounded-full bg-orange" />
-            全部できた日
-          </span>
-          <span className="flex items-center gap-1">
-            <span className="size-2 rounded-full bg-coral" />
-            タスクの期限
-          </span>
-          <span className="flex items-center gap-1">
-            <span className="size-2 rounded-full bg-main" />
-            終わったタスク
-          </span>
-        </div>
-      </Card>
-
-      <AnimatePresence mode="wait">
-        <motion.div key={picked} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
-          <DayDetail state={state} date={picked} today={today} />
-        </motion.div>
-      </AnimatePresence>
+        <AnimatePresence mode="wait">
+          <motion.div key={picked} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
+            <DayDetail state={state} date={picked} today={today} />
+          </motion.div>
+        </AnimatePresence>
+      </div>
     </div>
   );
 }
@@ -142,38 +161,92 @@ function isCleared(state: GameState, d: string) {
   return !!r && r.total > 0 && r.done === r.total;
 }
 
+interface Row {
+  key: string;
+  name: string;
+  tag: string;
+  status: Status;
+}
+
+/** その日にやったこと・やることの一覧 */
+function rowsOf(state: GameState, date: string, today: string): Row[] {
+  if (date >= today) {
+    return Rules.itemsForDay(state, date)
+      .filter((i) => date === today || i.type === 'routine' || i.due === date)
+      .map((i) => ({ key: `${i.type}-${i.id}`, name: i.name, tag: i.tag, status: i.status }));
+  }
+  const rows: Row[] = [];
+  const log = state.routineLog[date] ?? {};
+  for (const [id, status] of Object.entries(log)) {
+    const r = state.routines.find((x) => x.id === id);
+    if (r) rows.push({ key: `r-${id}`, name: r.name, tag: r.tag, status });
+  }
+  for (const t of state.tasks) {
+    if (t.doneDate === date) rows.push({ key: `t-${t.id}`, name: t.name, tag: t.tag, status: 'done' });
+    else if (t.failedDate === date) rows.push({ key: `t-${t.id}`, name: t.name, tag: t.tag, status: 'failed' });
+  }
+  return rows.sort((a, b) => Number(a.status !== 'done') - Number(b.status !== 'done'));
+}
+
 function DayDetail({ state, date, today }: { state: GameState; date: string; today: string }) {
+  const [all, setAll] = useState(false);
+  const d = parseDate(date);
   const rec = state.days[date];
-  const due = state.tasks.filter((t) => t.due === date);
-  let summary = '';
+  const rows = rowsOf(state, date, today);
+  const shown = all ? rows : rows.slice(0, 3);
+
+  let summary: React.ReactNode = null;
   if (date === today) {
     const items = Rules.itemsForDay(state, date);
-    summary = `今日: ${items.filter((i) => i.status === 'done').length} / ${items.length} 終わった`;
-  } else if (rec) {
-    summary = rec.total === 0 ? 'やることがなかった日' : `${rec.done} / ${rec.total} 終わった${rec.done === rec.total ? ' 🎉' : ''}`;
+    const done = items.filter((i) => i.status === 'done').length;
+    summary = items.length ? (
+      <span className={done === items.length ? 'text-ok' : 'text-ink2'}>
+        今日 {done} / {items.length}
+      </span>
+    ) : null;
+  } else if (rec && rec.total > 0) {
+    summary =
+      rec.done === rec.total ? (
+        <span className="text-ok">
+          全部できた！ {rec.done} / {rec.total}
+        </span>
+      ) : (
+        <span className="text-ink2">
+          {rec.done} / {rec.total} できた
+        </span>
+      );
   } else if (date > today) {
-    summary = 'これからの日';
-  } else {
-    summary = '記録なし';
+    summary = <span className="text-mute">これからの日</span>;
   }
 
   return (
-    <Card>
+    <section className="mt-3 mb-2 rounded-[28px] border border-line bg-card px-4 py-3.5 shadow-[0_2px_8px_rgb(31_41_69/0.08)]">
       <div className="flex items-baseline justify-between">
-        <h2 className="font-black">{formatDate(date)}</h2>
-        <span className="text-sm text-sub">{summary}</span>
+        <h2 className="text-[15px] font-black">
+          {d.getMonth() + 1}月{d.getDate()}日（{WEEKDAYS[d.getDay()]}）
+        </h2>
+        <span className="text-xs font-bold">{summary}</span>
       </div>
-      {due.length > 0 && (
-        <ul className="mt-3 space-y-1.5">
-          {due.map((t) => (
-            <li key={t.id} className="flex items-center gap-2 text-sm">
-              <TagDot tag={t.tag} />
-              <span className={`flex-1 truncate font-bold ${t.status === 'failed' ? 'text-sub line-through' : ''}`}>{t.name}</span>
-              <span className="text-xs text-sub">{t.status === 'done' ? '✓ できた' : t.status === 'failed' ? 'できなかった' : '期限'}</span>
+      {rows.length ? (
+        <ul className="mt-2 space-y-1.5">
+          {shown.map((r) => (
+            <li key={r.key} className="flex items-center gap-2 text-[13px]">
+              <span className="origin-left scale-[0.65]">
+                <CheckCircle status={r.status} />
+              </span>
+              <span className={`-ml-2 min-w-0 truncate ${r.status === 'failed' ? 'text-mute line-through' : 'text-ink'}`}>{r.name}</span>
+              <TagChip tag={r.tag} />
             </li>
           ))}
         </ul>
+      ) : (
+        <p className="mt-2 text-[13px] text-mute">{date < today ? '記録はありません' : 'やることはまだありません'}</p>
       )}
-    </Card>
+      {rows.length > 3 && (
+        <button type="button" onClick={() => setAll(!all)} className="mt-1.5 text-xs font-bold text-blue">
+          {all ? 'たたむ' : `ほか${rows.length - 3}件 ›`}
+        </button>
+      )}
+    </section>
   );
 }

@@ -11,14 +11,14 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg', 'images/**/*.png'],
+      includeAssets: ['icon.svg', 'images/**/*.png', 'images/**/*.svg'],
       manifest: {
         name: 'ビックリモンスター',
         short_name: 'ビックリ',
         description: 'タスクを終わらせて、キャラを驚かせて育てるTodoアプリ',
         lang: 'ja',
-        theme_color: '#F6F4EF',
-        background_color: '#F6F4EF',
+        theme_color: '#BCDCFF',
+        background_color: '#F3F5F9',
         display: 'standalone',
         start_url: '.',
         icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],

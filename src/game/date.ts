@@ -40,3 +40,10 @@ export function formatDate(dateStr: DateStr): string {
 export function daysBetween(from: DateStr, to: DateStr): number {
   return Math.round((parseDate(to).getTime() - parseDate(from).getTime()) / 86400000);
 }
+
+/** "7:00" と "13:00" を正しく並べるための文字（時間なしは最後） */
+export function timeKey(t: string | null | undefined): string {
+  if (!t) return '99:99';
+  const [h, m] = t.split(':');
+  return `${h.padStart(2, '0')}:${m}`;
+}

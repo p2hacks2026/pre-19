@@ -163,7 +163,18 @@ const MARK_STYLE: Record<MarkType | 'normal', string> = {
 
 const CONFETTI_COLORS = ['#5BBF95', '#FF9F5A', '#9C8CF0', '#FFD66E', '#7CC6F2'];
 
-export function CharaStage({ chara, face, onTap }: { chara: Chara; face: Face; onTap?: () => void }) {
+export function CharaStage({
+  chara,
+  face,
+  onTap,
+  className = 'mx-auto size-52',
+}: {
+  chara: Chara;
+  face: Face;
+  onTap?: () => void;
+  /** 大きさと置き場所（ふだんは size-52） */
+  className?: string;
+}) {
   const moverRef = useRef<HTMLDivElement>(null);
   const [marks, setMarks] = useState<Mark[]>([]);
   const [confetti, setConfetti] = useState<{ id: number; left: number; x: number; color: string; dur: number }[]>([]);
@@ -221,7 +232,7 @@ export function CharaStage({ chara, face, onTap }: { chara: Chara; face: Face; o
   }, []);
 
   return (
-    <div className="relative mx-auto size-52">
+    <div className={`relative ${className}`}>
       {/* 紙吹雪（ふわっと落ちるだけ。点滅しない） */}
       <div className="pointer-events-none absolute inset-x-[-40px] top-[-20px] h-0" aria-hidden="true">
         {confetti.map((c) => (
