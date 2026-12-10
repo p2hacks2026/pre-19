@@ -390,3 +390,7 @@ crashlytics-build.properties
 chat-logs/
 CLAUDE.md
 .claude/
+
+# Vite のビルド結果
+dist/
+dev-dist/

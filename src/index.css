@@ -1,0 +1,99 @@
+/* =============================================================
+   index.css  見た目の土台
+   色・角丸・影は @theme にまとめてある（Figma v3 ⑧「やさしい配色」を仮で入れている）。
+   Tailwind では bg-bg / text-main / bg-coral のように名前で使える。
+   演出のルール: 点滅・鮮やかな赤のフラッシュ・急な画面反転は使わない（発表の禁止表現）
+   ============================================================= */
+
+@import 'tailwindcss';
+
+@theme {
+  --color-bg: #f6f4ef; /* 背景（生成り色） */
+  --color-card: #ffffff; /* カード */
+  --color-ink: #2f3441; /* 文字 */
+  --color-sub: #8a8f9c; /* サブの文字 */
+  --color-main: #5bbf95; /* メイン（ボタン） */
+  --color-main-dark: #3f9f77;
+  --color-main-light: #e3f5ec; /* メインの淡い色 */
+  --color-coral: #ff8a7a; /* 期限・注意（強すぎない赤み） */
+  --color-coral-light: #ffece8;
+  --color-lavender: #9c8cf0; /* 習慣 */
+  --color-lavender-light: #efecfd;
+  --color-orange: #ff9f5a; /* 連続記録 */
+  --color-orange-light: #fff1e6;
+  --color-sun: #ffd66e;
+  --color-line: #ece8e1; /* 線 */
+
+  --font-sans: 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', 'Hiragino Sans', 'Yu Gothic UI', 'Meiryo', system-ui,
+    sans-serif;
+
+  --shadow-soft: 0 2px 10px rgb(47 52 65 / 0.06);
+  --shadow-lift: 0 8px 24px rgb(47 52 65 / 0.12);
+}
+
+html,
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+body {
+  font-feature-settings: 'palt';
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--color-main) 55%, transparent);
+  outline-offset: 2px;
+}
+
+input,
+select {
+  font: inherit;
+}
+
+/* 数字の幅をそろえる（BP・Lvが増えても横にずれない） */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* まばたき（目が上下につぶれるだけ） */
+@keyframes blink {
+  0%,
+  93%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.12);
+  }
+}
+
+/* ふだんの ゆらゆら */
+@keyframes idle-bob {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  50% {
+    transform: translateY(-5px) scale(0.985, 1.015);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

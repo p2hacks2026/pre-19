@@ -1,55 +1,17 @@
 <!DOCTYPE html>
 <html lang="ja">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#F6F4EF">
-  <title>ビックリモンスター</title>
-  <link rel="stylesheet" href="css/style.css">
-</head>
-<body>
-  <div class="app">
-    <!-- 上の帯: 日付・連続日数・BP・デモ用ボタン -->
-    <header class="topbar">
-      <div class="topbar-date" id="topbar-date"></div>
-      <div class="topbar-chips">
-        <span class="chip chip-streak" id="topbar-streak"></span>
-        <span class="chip chip-bp" id="topbar-bp"></span>
-      </div>
-      <button class="demo-button" id="demo-next-day" type="button" title="発表のデモ用。アプリの中の日付を1日進める">次の日へ ▶</button>
-    </header>
-
-    <!-- タブの中身。表示するタブだけ hidden を外す -->
-    <main>
-      <section class="tab" id="tab-home"></section>
-      <section class="tab" id="tab-tasks" hidden></section>
-      <section class="tab" id="tab-routine" hidden></section>
-      <section class="tab" id="tab-calendar" hidden></section>
-      <section class="tab" id="tab-other" hidden></section>
-    </main>
-
-    <!-- 下のタブバー -->
-    <nav class="tabbar">
-      <button type="button" data-tab="home" class="is-active">ホーム</button>
-      <button type="button" data-tab="tasks">タスク</button>
-      <button type="button" data-tab="routine">ルーティン</button>
-      <button type="button" data-tab="calendar">カレンダー</button>
-      <button type="button" data-tab="other">その他</button>
-    </nav>
-  </div>
-
-  <!-- 読み込む順番が大事: 数字 → 保存 → ルール → 各タブ → 全体 -->
-  <script src="js/config.js"></script>
-  <script src="js/storage.js"></script>
-  <script src="js/rules.js"></script>
-  <script src="js/ui.js"></script>
-  <script src="js/sfx.js"></script>
-  <script src="js/chara.js"></script>
-  <script src="js/home.js"></script>
-  <script src="js/tasks.js"></script>
-  <script src="js/routine.js"></script>
-  <script src="js/calendar.js"></script>
-  <script src="js/other.js"></script>
-  <script src="js/app.js"></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#F6F4EF" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet" />
+    <title>ビックリモンスター</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
 </html>
