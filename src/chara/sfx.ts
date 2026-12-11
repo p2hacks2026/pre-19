@@ -13,7 +13,22 @@
 import { getState } from '../store';
 
 // ファイルで鳴らす音（public/sounds/ に置いたもの）
-const SOUND_FILES: Partial<Record<SoundName, string>> = {};
+// 素材: Kenney「Interface Sounds」「Music Jingles」（CC0。クレジット表記なしで使える）を mp3 に変換したもの
+// munch（もぐもぐ）は合う音がなかったので、作る音のまま
+const SOUND_FILES: Partial<Record<SoundName, string>> = {
+  pop: 'confirmation_001.mp3', // タスク完了（げんき）: ポン↑
+  big: 'confirmation_002.mp3', // タスク完了（ツンデレ・こわがりの大きな驚き）: キラキラ↑
+  hmm: 'question_002.mp3', // 首をかしげる・ぷいっ・そっけない
+  boop: 'pluck_002.mp3', // 小さく跳ねる・ゆらゆら・転がってくる
+  wobble: 'drop_002.mp3', // 卵がゆれる・いやいや
+  sad: 'jingles_PIZZI09.mp3', // できなかった・好感度が下がった（悲しすぎない、2音だけ下がる）
+  party: 'jingles_STEEL10.mp3', // 全部達成: 上がっていく明るいメロディ
+  levelup: 'jingles_PIZZI10.mp3', // Lvアップ: レミファ#ソ↑
+  evolve: 'jingles_STEEL02.mp3', // 進化: 高くまで駆け上がる、いちばん豪華な音
+  hatch: 'jingles_PIZZI02.mp3', // 孵化: 音階を上がっていく
+  streak: 'confirmation_004.mp3', // 「〇日連続！」: キラキラ
+  vanish: 'jingles_PIZZI11.mp3', // いなくなる: 下がっていく
+};
 
 // [音の高さ(Hz), 長さ(秒)] の並び。高さ 0 は休み。ファイルがない音はこれで鳴らす
 const SYNTH = {
