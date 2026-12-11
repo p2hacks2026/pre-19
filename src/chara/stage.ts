@@ -23,9 +23,14 @@ interface StageState {
   /** 吹き出しのセリフ。空ならあいさつ */
   message: string;
   playing: boolean;
+  /** その日はじめて開いたときの「〇日連続！」の演出。null なら出さない */
+  banner: { streak: number } | null;
 }
 
-let s: StageState = { queue: [], look: null, message: '', playing: false };
+/** まとめて押したとき、ためておくのは最後の1つだけでいいもの */
+const CHATTY = new Set<GameEvent['type']>(['done', 'failed', 'lateDone', 'talk']);
+
+let s: StageState = { queue: [], look: null, message: '', playing: false, banner: null };
 const listeners = new Set<() => void>();
 
 function set(patch: Partial<StageState>) {
@@ -39,8 +44,12 @@ export const stage = {
   enqueue(events: GameEvent[], before: Chara, rect: DOMRect | null) {
     if (!events.length) return;
     const look = !s.playing && !s.queue.length ? before : s.look;
+    // ほかのタブでまとめて完了したときなど、同じようなセリフが何回も続かないように、
+    // 新しく「完了・できなかった」が来たら、待っている古い「完了・できなかった」は捨てる
+    const incoming = events.map((event) => ({ event, rect }));
+    const old = incoming.some((q) => CHATTY.has(q.event.type)) ? s.queue.filter((q) => !CHATTY.has(q.event.type)) : s.queue;
     // ためすぎたら古いものから捨てる（大事なものは後ろに来る）
-    const queue = [...s.queue, ...events.map((event) => ({ event, rect }))].slice(-10);
+    const queue = [...old, ...incoming].slice(-10);
     set({ queue, look });
   },
 
@@ -53,7 +62,10 @@ export const stage = {
   setLook: (look: Chara | null) => set({ look }),
   setMessage: (message: string) => set({ message }),
   setPlaying: (playing: boolean) => set({ playing }),
-  reset: () => set({ queue: [], look: null, message: '', playing: false }),
+  setBanner: (banner: StageState['banner']) => set({ banner }),
+  /** キャラがリアクションしている途中か（終わるまで次の「完了」を押せない） */
+  busy: () => s.playing || s.queue.length > 0,
+  reset: () => set({ queue: [], look: null, message: '', playing: false, banner: null }),
 };
 
 export function useStage(): StageState {

@@ -17,6 +17,8 @@ export interface Task {
   status: Status;
   doneDate: DateStr | null;
   failedDate: DateStr | null;
+  /** 期限切れ（前の日に「できなかった」）のあとで終わらせた。BPなし・好感度だけ上がる */
+  lateDone?: boolean;
 }
 
 export interface Routine {
@@ -36,8 +38,8 @@ export interface Chara {
   lv: number;
   exp: number;
   maxLv: number;
-  affection: number; // 親密度（0になると愛想をつかしていなくなる）
-  graduated?: boolean; // 最終形態まで育てた（新しい卵をもらった）
+  affection: number; // 好感度（0になると愛想をつかしていなくなる）
+  graduated?: boolean; // 完全体まで育てた（新しい卵をもらった）
   born: DateStr;
 }
 
@@ -55,16 +57,23 @@ export interface GameState {
   routineLog: Record<DateStr, Record<string, Exclude<Status, 'todo'>>>;
   days: Record<DateStr, { total: number; done: number }>; // カレンダー用の記録
   bonusGiven: Record<DateStr, boolean>; // 全部達成ボーナスをもらった日
+  /** その日にもらったBP（"task-<id>" などごと）。取り消したときに同じだけ返すため */
+  gained: Record<DateStr, Record<string, number>>;
+  /** ログイン（その日にアプリを開いた）。true = 開いた、false = 開かなかった（その日が終わって判定ずみ） */
+  logins: Record<DateStr, boolean>;
+  loginSince: DateStr; // この日から「ログイン」タスクが付く（前のデータの日には付けない）
   bp: number;
   streak: number; // 連続で全部達成した日数
   bestStreak: number;
   skipStreak: number; // 連続でサボった日数
+  zeroStreak: number; // 連続で「1つもやらなかった」日数（LEAVE_AFTER_ZERO_DAYS でいなくなる）
   totalDone: number; // これまでに達成した数
   chara: Chara;
   history: PastChara[]; // これまで育てたキャラ（いなくなったキャラ・割れた卵）
   party: Chara[]; // なかま（いま育てていないキャラ）。モンスター変更で入れかえられる
   settings: {
     sound: boolean;
+    vibrate?: boolean; // 震える（Android だけ。iPhone の Safari は対応していない）
     userName?: string;
     theme?: 'light' | 'dark' | 'auto'; // 見た目（auto = 端末の設定に合わせる）
     accent?: string; // アクセントの色（theme.ts の ACCENTS の id。'chara' = 育てている子の色）
@@ -74,7 +83,7 @@ export interface GameState {
 
 /** その日のやること1つ（ルーティンかタスク） */
 export interface DayItem {
-  type: 'routine' | 'task';
+  type: 'routine' | 'task' | 'login';
   id: string;
   name: string;
   tag: string;
@@ -89,6 +98,8 @@ export interface DayItem {
 export type GameEvent =
   | { type: 'done'; bp: number }
   | { type: 'failed' }
+  | { type: 'lateDone'; affection: number }
+  | { type: 'login'; bp: number; streak: number }
   | { type: 'allDone'; bp: number }
   | { type: 'fed'; amount: number }
   | { type: 'levelUp'; lv: number }
@@ -99,8 +110,8 @@ export type GameEvent =
   | { type: 'hatch'; date: DateStr }
   | { type: 'dayClear'; date: DateStr; affection: number }
   | { type: 'eggBroken'; unfinished: number; date: DateStr }
-  | { type: 'affectionDown'; drop: number; unfinished: number; affection: number; date: DateStr }
-  | { type: 'left'; name: string; date: DateStr }
+  | { type: 'affectionDown'; drop: number; unfinished: number; total: number; affection: number; zeroStreak: number; date: DateStr }
+  | { type: 'left'; name: string; date: DateStr; reason: 'affection' | 'zero' }
   | { type: 'graduate'; name: string }
   | { type: 'switch' }
   | { type: 'talk' };

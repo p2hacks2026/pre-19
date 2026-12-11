@@ -1,0 +1,45 @@
+<svg preserveAspectRatio="none" overflow="visible" width="390" height="844" viewBox="0 0 390 844" fill="none" xmlns="http://www.w3.org/2000/svg">
+<!-- 夜の景色（17時〜5時）。空の色はアプリ側（src/components/scene.ts）でぬる。点滅はさせない -->
+<g clip-path="url(#clip)">
+<circle cx="312" cy="92" r="52" fill="#FFF6D6" fill-opacity="0.22" filter="url(#glow)"/>
+<path d="M330 70a30 30 0 1 0 0 46a24 24 0 1 1 0-46z" fill="#FFF1C2"/>
+<g fill="#FFFFFF">
+<circle cx="40" cy="60" r="1.6" fill-opacity="0.9"/>
+<circle cx="88" cy="120" r="1.2" fill-opacity="0.7"/>
+<circle cx="140" cy="40" r="1.8" fill-opacity="0.9"/>
+<circle cx="196" cy="98" r="1.2" fill-opacity="0.6"/>
+<circle cx="238" cy="30" r="1.5" fill-opacity="0.8"/>
+<circle cx="262" cy="150" r="1.1" fill-opacity="0.6"/>
+<circle cx="24" cy="170" r="1.3" fill-opacity="0.7"/>
+<circle cx="120" cy="190" r="1.1" fill-opacity="0.5"/>
+<circle cx="370" cy="190" r="1.4" fill-opacity="0.7"/>
+<circle cx="360" cy="24" r="1.2" fill-opacity="0.6"/>
+</g>
+<path d="M60 92l2.2 5.4 5.4 2.2-5.4 2.2L60 107.2l-2.2-5.4L52.4 99.6l5.4-2.2z" fill="#FFF1C2" fill-opacity="0.9"/>
+<path d="M210 150l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z" fill="#FFF1C2" fill-opacity="0.8"/>
+<path d="M0 341V291L70 231L130 281L200 221L270 276L330 241L390 286V341H0Z" fill="#46527F"/>
+<path d="M70 231L84 243L76 241L70 247L64 241L56 243L70 231Z" fill="#C9D3F0" fill-opacity="0.8"/>
+<path d="M200 221L216 234L207 232L200 239L193 232L184 234L200 221Z" fill="#C9D3F0" fill-opacity="0.8"/>
+<path d="M0 321.474C60 271.474 130 271.474 190 301.474C250 331.474 320 266.474 390 291.474V351.474H0V321.474Z" fill="#3E6B57"/>
+<rect y="343" width="390" height="501" fill="#4A7A61"/>
+<rect x="30.7" y="327" width="6.6" height="22" rx="2" fill="#5E4A3A"/>
+<ellipse cx="34" cy="310.5" rx="22" ry="23.1" fill="#3D7A55"/>
+<ellipse cx="29.6" cy="299.5" rx="8.8" ry="7.7" fill="#5A9A70" fill-opacity="0.9"/>
+<rect x="67.6" y="339" width="4.8" height="16" rx="2" fill="#5E4A3A"/>
+<path d="M70 307L86 342.2H54L70 307Z" fill="#336B4A"/>
+<rect x="323" y="331" width="6" height="20" rx="2" fill="#5E4A3A"/>
+<path d="M326 291L346 335H306L326 291Z" fill="#336B4A"/>
+<rect x="358.4" y="323" width="7.2" height="24" rx="2" fill="#5E4A3A"/>
+<ellipse cx="362" cy="305" rx="24" ry="25.2" fill="#3D7A55"/>
+<ellipse cx="357.2" cy="293" rx="9.6" ry="8.4" fill="#5A9A70" fill-opacity="0.9"/>
+<circle cx="110" cy="360" r="2.2" fill="#E9F59A" fill-opacity="0.85"/>
+<circle cx="250" cy="372" r="2" fill="#E9F59A" fill-opacity="0.75"/>
+<circle cx="300" cy="356" r="1.8" fill="#E9F59A" fill-opacity="0.7"/>
+</g>
+<defs>
+<filter id="glow" x="230" y="10" width="170" height="170" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feGaussianBlur stdDeviation="14"/>
+</filter>
+<clipPath id="clip"><rect width="390" height="844" fill="white"/></clipPath>
+</defs>
+</svg>

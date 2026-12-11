@@ -10,7 +10,7 @@
 //   tilt（首かしげ）/ hop（小さく跳ねる）/ jump（びっくり）/ flip（ひっくり返る）
 //   party（全部達成）/ droop（しょんぼり）/ shake（いやいや）/ munch（もぐもぐ）
 //   spin（Lvアップ）/ pop（ぽんっと出てくる）/ wobble（卵がゆれる）
-//   vanish（消える）/ rollIn（新しい卵が転がってくる）
+//   vanish（消える）/ rollIn（新しい卵が転がってくる）/ evolve（進化）/ hatch（孵化）/ sulk（好感度が低い）
 //
 // 発表のルール: 点滅・鮮やかな赤のフラッシュ・急な画面反転は使わない。
 // =============================================================
@@ -146,6 +146,36 @@ const REACTIONS = {
     times: [0, 0.25, 0.45, 0.6, 0.8, 1],
     duration: 0.9,
   },
+  evolve: {
+    // 進化: ぐっとためて、くるっと回って大きく（いちばん豪華）
+    sound: 'evolve',
+    mark: ['！！！', 'big'],
+    confetti: 26,
+    frames: {
+      y: [0, 8, -46, -46, 0, -14, 0],
+      rotate: [0, 0, 0, 360, 360, 360, 360],
+      scale: [1, 0.9, 1.15, 1.2, 1, 1.06, 1],
+    },
+    times: [0, 0.12, 0.35, 0.6, 0.78, 0.9, 1],
+    duration: 1.9,
+    ease: 'easeInOut',
+  },
+  hatch: {
+    // 卵がかえる: ぽんっ
+    sound: 'hatch',
+    frames: { scale: [0.2, 1.18, 0.94, 1], opacity: [0, 1, 1, 1] },
+    times: [0, 0.55, 0.8, 1],
+    duration: 0.8,
+  },
+  sulk: {
+    // 好感度が低いとき: ちらっと見るだけ（反応がうすい）
+    sound: 'hmm',
+    mark: ['…', 'small'],
+    frames: { rotate: [0, 8, 8, 0], y: [0, 3, 3, 0] },
+    times: [0, 0.3, 0.75, 1],
+    duration: 1.1,
+    ease: 'easeInOut',
+  },
   rollIn: {
     sound: 'boop',
     frames: { x: [-160, 10, 0], rotate: [-360, 10, 0], opacity: [0, 1, 1], y: [0, 0, 0], scale: [1, 1, 1] },
@@ -155,7 +185,7 @@ const REACTIONS = {
 } satisfies Record<string, Reaction>;
 
 export type ReactionName = keyof typeof REACTIONS;
-type MarkType = 'small' | 'big' | 'lv' | 'down';
+type MarkType = 'small' | 'big' | 'lv' | 'down' | 'heart';
 
 interface Mark {
   id: number;
@@ -185,6 +215,7 @@ const MARK_STYLE: Record<MarkType | 'normal', string> = {
   big: 'text-6xl text-orange',
   lv: 'text-3xl text-main-dark bg-white/90 rounded-full px-3',
   down: 'text-2xl text-sub bg-white/90 rounded-full px-3',
+  heart: 'text-4xl text-[#ff6f8a]',
 };
 
 const CONFETTI_COLORS = ['#5BBF95', '#FF9F5A', '#9C8CF0', '#FFD66E', '#7CC6F2'];

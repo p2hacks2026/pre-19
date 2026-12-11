@@ -12,6 +12,7 @@
 import { useSyncExternalStore } from 'react';
 import { stage } from './chara/stage';
 import { fx } from './chara/fx';
+import { CONFIG } from './game/config';
 import * as Rules from './game/rules';
 import { clearState, loadState, saveState } from './game/storage';
 import type { GameEvent, GameState } from './game/types';
@@ -51,20 +52,39 @@ export function act(fn: (draft: GameState) => GameEvent[] | void, origin?: DOMRe
   saveState(state);
   emit();
 
-  // BPが増えたら、押した場所に「+30 BP」とすぐ出す
-  const gained = events.reduce((sum, e) => sum + (e.type !== 'fed' && 'bp' in e ? e.bp : 0), 0);
-  if (gained > 0 && origin) fx.floatText(`+${gained} BP`, origin);
+  // BPが増えたら、押した場所に「+20 BP」とすぐ出す。全部達成のボーナスは別に、少し上に大きく出す
+  if (origin) {
+    const gained = events.reduce((sum, e) => sum + ((e.type === 'done' || e.type === 'login') && e.bp ? e.bp : 0), 0);
+    if (gained > 0) fx.floatText(`+${gained} BP`, origin);
+    const bonus = events.find((e) => e.type === 'allDone');
+    if (bonus?.type === 'allDone' && bonus.bp > 0) {
+      const up = new DOMRect(origin.x, origin.y - 44, origin.width, origin.height);
+      setTimeout(() => fx.floatText(`全部達成ボーナス +${bonus.bp} BP`, up, true), 350);
+    }
+    if (events.some((e) => e.type === 'lateDone')) fx.floatText('好感度 ♥ +' + CONFIG.AFFECTION_LATE, origin);
+  }
   stage.enqueue(events, before, origin ?? null);
   return events;
 }
 
-/** 日付が変わっていたら、終わった日を判定する */
+/**
+ * 日付が変わっていたら、終わった日を判定する。
+ * そのあと、その日はじめて開いたなら「ログイン」タスクを達成にする（連続日数の演出が出る）
+ */
 export function checkDate() {
   const day = Rules.today(state);
   if (state.lastDate < day) {
     stage.setMessage('');
     act((s) => Rules.advanceTo(s, day));
   }
+  if (state.logins[day] !== true) act((s) => Rules.login(s));
+}
+
+/** デモ用: BPを増やす（タスクを入れなくても成長を見せられる） */
+export function addDemoBp(n: number) {
+  act((s) => {
+    s.bp += n;
+  });
 }
 
 /** デモ用: アプリの中の日付を1日進める */

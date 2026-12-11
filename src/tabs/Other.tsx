@@ -1,9 +1,10 @@
 // =============================================================
 // Other.tsx  その他タブ（Figma「画面案 v3実験」のプロフィール・歴代の達成タスク・設定）
 //   プロフィール … 名前とパートナーのキャラ、Lv・BP・連続日数、タグごとの達成数、キャラの情報、
-//                  なかま（モンスター変更: 最終形態まで育てたキャラと入れかえられる）
+//                  なかま（モンスター変更: 完全体まで育てたキャラと入れかえられる）
 //   歴代の達成タスク … これまでに完了したものを月ごとに新しい順。タグで絞りこめる
-//   設定（右上の歯車）… 名前、キャラの性格と驚き方、見た目（ダーク・色・文字の大きさ）、データの書き出し・読み込み、発表用のボタン
+//   設定（右上の歯車）… 項目ごとのページに分ける（12/11 決定）
+//     プロフィール / キャラ / 見た目 / 音とバイブ / データ / ルールとヘルプ / 発表・デモ用
 // =============================================================
 
 import { useRef, useState } from 'react';
@@ -11,16 +12,17 @@ import { CharaArt } from '../chara/CharaArt';
 import { persona } from '../chara/serifs';
 import { stage } from '../chara/stage';
 import { CheckCircle } from '../components/ItemRow';
-import { BangBadge, Icon, InfinityMark } from '../components/icons';
+import { BangBadge, Icon, InfinityMark, type IconName } from '../components/icons';
 import { markOnboarded, resetOnboarding } from '../components/Onboarding';
 import { accentOf, ACCENTS } from '../components/theme';
-import { Card, inputClass, ListRow, MainButton, PageTitle, Segmented, TagChip } from '../components/ui';
+import { Card, inputClass, ListRow, MainButton, PageTitle, Segmented, TagChip, Toggle } from '../components/ui';
 import { CONFIG, tagStyle } from '../game/config';
 import { daysBetween, formatDate, parseDate } from '../game/date';
 import * as Rules from '../game/rules';
 import { saveState } from '../game/storage';
 import type { GameState } from '../game/types';
-import { act, getState, nextDay, resetAll, useGame } from '../store';
+import { canVibrate } from '../chara/sfx';
+import { act, addDemoBp, getState, nextDay, resetAll, useGame } from '../store';
 import { Hearts } from './Home';
 
 type View = 'profile' | 'history' | 'settings';
@@ -131,7 +133,7 @@ function Profile({ openHistory, openSettings, goHome }: { openHistory: () => voi
           <Info label="性格" value={chara.hatched ? `${chara.personality}（${persona(chara).about}）` : '？？？（うまれてからのお楽しみ）'} />
           {chara.hatched && (
             <div className="flex justify-between gap-3 py-1.5">
-              <dt className="text-sub">親密度</dt>
+              <dt className="text-sub">好感度</dt>
               <dd>
                 <Hearts affection={chara.affection} className="text-sm" />
               </dd>
@@ -143,11 +145,11 @@ function Profile({ openHistory, openSettings, goHome }: { openHistory: () => voi
             <div className="flex justify-between text-xs">
               <span className="text-sub">次のLvまで</span>
               <span className="tabular font-bold">
-                {chara.exp} / {CONFIG.EXP_PER_LV}
+                {Math.min(chara.exp, Rules.expToNext(chara.lv))} / {Rules.expToNext(chara.lv)}
               </span>
             </div>
             <div className="mt-1 h-2 overflow-hidden rounded bg-gauge-bg">
-              <div className="h-full rounded bg-gauge" style={{ width: `${(chara.exp / CONFIG.EXP_PER_LV) * 100}%` }} />
+              <div className="h-full rounded bg-gauge" style={{ width: `${Math.min(1, chara.exp / Rules.expToNext(chara.lv)) * 100}%` }} />
             </div>
           </div>
         )}
@@ -165,7 +167,7 @@ function Profile({ openHistory, openSettings, goHome }: { openHistory: () => voi
                 <span className="flex-1">
                   <span className="font-bold">{Rules.charaName(c)}</span>
                   <span className="block text-xs text-sub">
-                    {c.end === 'eggBroken' ? '卵のまま割れた' : `最高 Lv.${c.maxLv}・愛想をつかして いなくなった`}（{formatDate(c.endDate)}）
+                    {c.end === 'eggBroken' ? '卵のまま割れた' : `最高 Lv.${c.maxLv}・いなくなった`}（{formatDate(c.endDate)}）
                   </span>
                 </span>
               </li>
@@ -177,7 +179,7 @@ function Profile({ openHistory, openSettings, goHome }: { openHistory: () => voi
   );
 }
 
-/** なかま（モンスター変更）。最終形態まで育てたキャラは ここに入り、いつでも入れかえられる */
+/** なかま（モンスター変更）。完全体まで育てたキャラは ここに入り、いつでも入れかえられる */
 function Party({ goHome }: { goHome: () => void }) {
   const state = useGame();
   return (
@@ -185,7 +187,7 @@ function Party({ goHome }: { goHome: () => void }) {
       <h2 className="text-[length:calc(15px*var(--fs))] font-black">なかま・モンスター変更</h2>
       {state.party.length === 0 ? (
         <p className="mt-1 text-xs text-sub">
-          最終形態まで育てると、なかまに入って 新しい卵がもらえるよ。
+          完全体まで育てると、なかまに入って 新しい卵がもらえるよ。
           <br />
           なかまの子には、ここでいつでも こうたいできる。
         </p>
@@ -302,50 +304,194 @@ function History({ back }: { back: () => void }) {
 
 // ---------- 設定 ----------
 
+type Section = 'profile' | 'chara' | 'look' | 'sound' | 'data' | 'help' | 'demo';
+
+const SECTIONS: { id: Section; label: string; sub: string; icon: IconName }[] = [
+  { id: 'profile', label: 'プロフィール', sub: 'あなたの名前・キャラの名前', icon: 'pencil' },
+  { id: 'chara', label: 'キャラ', sub: '性格と驚き方', icon: 'star' },
+  { id: 'look', label: '見た目', sub: 'ライト・ダーク、色、文字の大きさ', icon: 'gear' },
+  { id: 'sound', label: '音とバイブ', sub: '効果音・スマホのふるえ', icon: 'clock' },
+  { id: 'data', label: 'データ', sub: '書き出し・読み込み・全部消す', icon: 'copy' },
+  { id: 'help', label: 'ルールとヘルプ', sub: 'BPのもらい方・好感度の増え方と減り方', icon: 'list' },
+  { id: 'demo', label: '発表・デモ用', sub: '次の日へ進める・BPを増やす', icon: 'next' },
+];
+
 function Settings({ back, goHome, restart }: { back: () => void; goHome: () => void; restart: () => void }) {
-  const state = useGame();
-  const chara = state.chara;
-  const [userName, setUserName] = useState(state.settings.userName ?? '');
-  const [charaName, setCharaName] = useState(chara.name);
+  const [section, setSection] = useState<Section | null>(null);
+  const cur = SECTIONS.find((x) => x.id === section);
+
+  if (cur) {
+    return (
+      <div className={wrap}>
+        <PageTitle back={{ label: '設定', onClick: () => setSection(null) }}>{cur.label}</PageTitle>
+        {cur.id === 'profile' && <ProfileSettings />}
+        {cur.id === 'chara' && <CharaSettings goHome={goHome} />}
+        {cur.id === 'look' && <LookSettings />}
+        {cur.id === 'sound' && <SoundSettings />}
+        {cur.id === 'data' && <DataSettings restart={restart} />}
+        {cur.id === 'help' && <HelpPage />}
+        {cur.id === 'demo' && <DemoSettings goHome={goHome} restart={restart} />}
+      </div>
+    );
+  }
 
   return (
     <div className={wrap}>
       <PageTitle back={{ label: 'その他', onClick: back }}>設定</PageTitle>
+      <ul className="overflow-hidden rounded-[24px] border border-line bg-card shadow-[var(--shadow-soft)]">
+        {SECTIONS.map((x) => (
+          <li key={x.id} className="border-b border-line/70 last:border-b-0">
+            <button type="button" onClick={() => setSection(x.id)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-bg">
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-blue-light text-blue-strong">
+                <Icon name={x.icon} className="size-[18px]" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[length:calc(15px*var(--fs))] font-bold">{x.label}</span>
+                <span className="block truncate text-xs text-sub">{x.sub}</span>
+              </span>
+              <Icon name="next" className="size-4 shrink-0 text-mute" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
-      <h2 className="mb-1 text-[length:calc(13px*var(--fs))] font-bold text-ink2">プロフィール</h2>
-      <div className="mb-5 space-y-2">
-        <NameField
-          label="あなたの名前"
-          value={userName}
-          placeholder="あなた"
-          onChange={setUserName}
-          saved={state.settings.userName ?? ''}
-          onSave={(v) =>
-            act((s) => {
-              s.settings.userName = v;
-            })
-          }
-        />
-        <NameField
-          label="キャラの名前"
-          value={charaName}
-          placeholder={chara.hatched ? Rules.kindOf(chara).name : 'うまれたらつけられます'}
-          onChange={setCharaName}
-          saved={chara.name}
-          disabled={!chara.hatched}
-          onSave={(v) =>
-            act((s) => {
-              s.chara.name = v;
-            })
-          }
-        />
-      </div>
+function ProfileSettings() {
+  const state = useGame();
+  const chara = state.chara;
+  const [userName, setUserName] = useState(state.settings.userName ?? '');
+  const [charaName, setCharaName] = useState(chara.name);
+  return (
+    <div className="space-y-3">
+      <NameField
+        label="あなたの名前"
+        value={userName}
+        placeholder="あなた"
+        onChange={setUserName}
+        saved={state.settings.userName ?? ''}
+        onSave={(v) =>
+          act((s) => {
+            s.settings.userName = v;
+          })
+        }
+      />
+      <NameField
+        label="キャラの名前"
+        value={charaName}
+        placeholder={chara.hatched ? Rules.kindOf(chara).name : 'うまれたらつけられます'}
+        onChange={setCharaName}
+        saved={chara.name}
+        disabled={!chara.hatched}
+        onSave={(v) =>
+          act((s) => {
+            s.chara.name = v;
+          })
+        }
+      />
+    </div>
+  );
+}
 
-      <CharaSettings goHome={goHome} />
-      <LookSettings />
-      <DataSettings />
+function SoundSettings() {
+  const state = useGame();
+  return (
+    <Card className="space-y-1 !p-3.5">
+      <ListRow sub="完了・成長のときの音" right={<Toggle label="効果音" checked={state.settings.sound} onChange={(v) => act((s) => void (s.settings.sound = v))} />}>
+        効果音
+      </ListRow>
+      <ListRow
+        sub={canVibrate ? '完了・Lvアップ・進化のときに ふるえる' : 'この端末では使えません（Android の Chrome だけ対応。iPhone は対応していない）'}
+        right={<Toggle label="バイブ" checked={state.settings.vibrate !== false} onChange={(v) => act((s) => void (s.settings.vibrate = v))} />}
+      >
+        バイブ
+      </ListRow>
+    </Card>
+  );
+}
 
-      <h2 className="text-[length:calc(13px*var(--fs))] font-bold text-ink2">発表・デモ用</h2>
+/** ルールとヘルプ: BPのもらい方、Lv、好感度の増え方・減り方 */
+function HelpPage() {
+  const C = CONFIG;
+  const stages = C.STAGES.slice(1)
+    .map((x) => `${x.name}（Lv.${x.minLv}〜）`)
+    .join(' → ');
+  return (
+    <div className="space-y-3 pb-6 text-[length:calc(14px*var(--fs))] leading-relaxed">
+      <HelpCard title="！（BP）のもらい方">
+        <HelpRow label="タスク・ルーティン 1つ完了" value={`+${C.BP_PER_ITEM} BP`} />
+        <HelpRow label={`ログイン（${C.LOGIN_NAME}）`} value={`+${C.BP_PER_ITEM} BP`} />
+        <HelpRow label="その日のやることを ぜんぶ完了" value={`ボーナス +${C.ALL_DONE_BONUS} BP`} />
+        <HelpRow label="期限切れのタスクを あとで完了" value="BPなし（好感度だけ）" />
+        <p className="mt-2 text-xs text-sub">
+          卵の間は BPがもらえません（卵をあたためるのに使う）。ログインは毎日かならず付くタスクで、アプリを開くと自動で完了します。
+          完了をとりけすと、もらったBPも返します。
+        </p>
+      </HelpCard>
+
+      <HelpCard title="成長（BPをあげてLvを上げる）">
+        <p>
+          「成長」でBPをあげると Lv が上がります。次のLvに必要なBPは <b>{C.EXP_BASE} ＋ {C.EXP_STEP} × いまのLv</b>（Lvが高いほど多い）。
+        </p>
+        <p className="mt-1 text-xs text-sub">
+          例: Lv.1→2 は {Rules.expToNext(1)}、Lv.10→11 は {Rules.expToNext(10)}、Lv.20→21 は {Rules.expToNext(20)}
+        </p>
+        <p className="mt-2">姿: 卵（{C.EGG_DAYS}日 ぜんぶ終わらせると うまれる）→ {stages}</p>
+        <p className="mt-1 text-xs text-sub">
+          完全体まで育てると「なかま」に入り、新しい卵がもらえます。なかまの子は いつでも交代でき、育てつづけると最終形態になります。Lvは下がりません。
+        </p>
+      </HelpCard>
+
+      <HelpCard title="好感度（♥）">
+        <HelpRow label="その日のやることを ぜんぶ完了" value={`♥ +${C.AFFECTION_UP}`} />
+        <HelpRow label="期限切れのタスクを あとで完了" value={`♥ +${C.AFFECTION_LATE}`} />
+        <HelpRow label="やり残した日（次の日に判定）" value={`♥ −${C.AFFECTION_DOWN_MAX} × 残した割合`} />
+        <p className="mt-1 text-xs text-sub">
+          例: 4つのうち1つ残す → −{Math.round(C.AFFECTION_DOWN_MAX / 4)}、半分残す → −{C.AFFECTION_DOWN_MAX / 2}、1つもやらない → −{C.AFFECTION_DOWN_MAX}
+        </p>
+        <p className="mt-2">
+          好感度が <b>0</b> になるか、1つもやらない日（アプリを開かない日）が <b>{C.LEAVE_AFTER_ZERO_DAYS}日つづく</b> と、キャラは いなくなってしまいます（新しい卵から）。
+        </p>
+        <p className="mt-1 text-xs text-sub">
+          ハート5こ＝{C.AFFECTION_MAX}。70以上は「なかよし」、40より下は「さみしい」で、驚き方が そっけなくなります。卵の間にやり残すと、卵が割れます。
+        </p>
+      </HelpCard>
+
+      <HelpCard title="完了のしかた">
+        <p>タスクの行を <b>右にスワイプ</b> で完了、<b>左にスワイプ</b> で できなかった。</p>
+        <p className="mt-1 text-xs text-sub">
+          一度完了にしたものは スワイプでは戻せません。まちがえたときは 行の「…」から「完了をとりけす」。できなかったものは、あとから右にスワイプすれば完了にできます。
+        </p>
+      </HelpCard>
+    </div>
+  );
+}
+
+function HelpCard({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <Card className="!p-4">
+      <h2 className="mb-2 text-[length:calc(15px*var(--fs))] font-black">{title}</h2>
+      {children}
+    </Card>
+  );
+}
+
+function HelpRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 border-b border-line/60 py-1.5 last:border-b-0">
+      <span className="text-ink2">{label}</span>
+      <span className="shrink-0 font-black text-blue-strong">{value}</span>
+    </div>
+  );
+}
+
+/** 発表・デモ用（タスクを入れなくても 日付を進めたり、成長させたりできる） */
+function DemoSettings({ goHome, restart }: { goHome: () => void; restart: () => void }) {
+  const state = useGame();
+  return (
+    <>
+      <p className="mb-2 text-xs text-sub">発表で見せるためのボタンです。ふだんは使わなくて大丈夫。</p>
       <div className="mb-2">
         <ListRow
           sub={`アプリの中の日付: ${formatDate(Rules.today(state))}（${state.dayOffset}日進めている）`}
@@ -356,29 +502,14 @@ function Settings({ back, goHome, restart }: { back: () => void; goHome: () => v
         >
           次の日へ進める
         </ListRow>
+        <ListRow sub={`いま ${state.bp} BP。タスクを入れなくても 成長を見せられる`} onClick={() => addDemoBp(200)}>
+          BPを +200 する
+        </ListRow>
         <ListRow sub="卵がとどく説明（はじめて①〜③）" onClick={restart}>
           はじめての説明をもう一度見る
         </ListRow>
       </div>
-      <p className="mt-4 mb-2 text-xs text-sub">
-        数字（BP・Lvの区切り・親密度の下がり方）は src/game/config.ts で変えられます。1Lvに必要なBP: {CONFIG.EXP_PER_LV}
-      </p>
-      <MainButton
-        tone="danger"
-        className="!px-0"
-        onClick={() => {
-          if (!confirm('タスク・キャラ・記録をすべて消して、最初からにします。よろしいですか？')) return;
-          resetAll();
-          resetOnboarding();
-          restart();
-        }}
-      >
-        <span className="flex items-center gap-1.5 text-sm">
-          <Icon name="trash" className="size-4" />
-          データを全部消す
-        </span>
-      </MainButton>
-    </div>
+    </>
   );
 }
 
@@ -389,8 +520,7 @@ function CharaSettings({ goHome }: { goHome: () => void }) {
   const p = persona(chara);
   return (
     <>
-      <h2 className="mb-1 text-[length:calc(13px*var(--fs))] font-bold text-ink2">キャラ</h2>
-      <Card className="mb-5 !p-3.5">
+      <Card className="!p-3.5">
         {chara.hatched ? (
           <>
             <p className="text-sm">
@@ -398,7 +528,7 @@ function CharaSettings({ goHome }: { goHome: () => void }) {
               <span className="font-black">{chara.personality}</span>
             </p>
             <p className="mt-0.5 text-xs text-sub">{p.about}</p>
-            <p className="mt-2 rounded-xl bg-bg px-3 py-2 text-sm">「{p.done[0]}」</p>
+            <p className="mt-2 rounded-xl bg-bg px-3 py-2 text-sm">「{p.done.high[0]}」</p>
             <MainButton
               tone="blue"
               className="mt-3 w-full !py-2.5 text-sm"
@@ -428,8 +558,8 @@ function LookSettings() {
 
   return (
     <>
-      <h2 className="mb-1 text-[length:calc(13px*var(--fs))] font-bold text-ink2">見た目</h2>
-      <Card className="mb-5 space-y-4 !p-3.5">
+      <p className="mb-2 text-xs text-sub">ホームとカレンダーの景色は、時間帯で 朝・昼・夜 に変わります。</p>
+      <Card className="space-y-4 !p-3.5">
         <div className="space-y-1.5">
           <p className="text-xs font-bold text-sub">画面の明るさ</p>
           <Segmented
@@ -486,7 +616,7 @@ function LookSettings() {
 }
 
 /** データの書き出し・読み込み（データはこのブラウザにしか残らないので、ファイルで保存しておける） */
-function DataSettings() {
+function DataSettings({ restart }: { restart: () => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState('');
 
@@ -517,7 +647,6 @@ function DataSettings() {
 
   return (
     <>
-      <h2 className="text-[length:calc(13px*var(--fs))] font-bold text-ink2">データ</h2>
       <p className="mb-1 text-xs text-sub">データはこのブラウザにだけ保存されています。機種変更のときや、念のために書き出しておけます。</p>
       <div className="mb-5">
         <ListRow sub="タスク・ルーティン・キャラ・記録をファイルに保存" onClick={exportData}>
@@ -543,6 +672,21 @@ function DataSettings() {
           </p>
         )}
       </div>
+      <MainButton
+        tone="danger"
+        className="!px-0"
+        onClick={() => {
+          if (!confirm('タスク・キャラ・記録をすべて消して、最初からにします。よろしいですか？')) return;
+          resetAll();
+          resetOnboarding();
+          restart();
+        }}
+      >
+        <span className="flex items-center gap-1.5 text-sm">
+          <Icon name="trash" className="size-4" />
+          データを全部消す
+        </span>
+      </MainButton>
     </>
   );
 }

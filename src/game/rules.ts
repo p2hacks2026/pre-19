@@ -1,7 +1,14 @@
 // =============================================================
 // rules.ts  ゲームのルール（画面には関係しない部分）
-// BP・成長（BPを使ってLv）・卵・1日の判定・親密度。
-// 12/11 決定: サボってもLvは下げない（退化もしない）。かわりに親密度が下がり、0で愛想をつかしていなくなる。
+// BP・成長（BPを使ってLv）・卵・1日の判定・好感度・ログイン。
+// 12/11 決定:
+//   サボってもLvは下げない（退化もしない）。かわりに好感度が下がり、0で愛想をつかしていなくなる。
+//   好感度の下がり方は「その日のやることのうち、何%終わらなかったか」で決まる。
+//   1つもやらない日が2日つづくと、好感度に関係なくいなくなる。
+//   毎日「ログイン」タスクが付き、アプリを開くと自動で達成になる（やることが0の日をなくすため）。
+//   一度「完了」にしたものは、ボタンやスワイプでは戻せない（「…」のメニューからだけ戻せる。BPも返す）。
+//   「できなかった」にしたものは、いつでも「完了」に変えられる。
+//   期限切れのタスクは消さずに残し、あとで終わらせると BPなし・好感度だけ上がる。
 //
 // どの関数も「state を書き換えて、起きたこと（GameEvent）の配列を返す」。
 // state は直接書き換えるので、画面側（store.ts）はコピーを渡してから呼ぶ。
@@ -27,10 +34,14 @@ export function createInitialState(now = new Date()): GameState {
     routineLog: {},
     days: {},
     bonusGiven: {},
+    gained: {},
+    logins: {},
+    loginSince: today,
     bp: 0,
     streak: 0,
     bestStreak: 0,
     skipStreak: 0,
+    zeroStreak: 0,
     totalDone: 0,
     chara: newEgg(today),
     history: [],
@@ -89,13 +100,40 @@ export function stageOf(chara: Pick<Chara, 'hatched' | 'lv'>): Stage {
   return stage;
 }
 
+/** 次のLvに必要なBP（Lvが高いほど多い） */
+export function expToNext(lv: number): number {
+  return CONFIG.EXP_BASE + CONFIG.EXP_STEP * Math.max(lv, 1);
+}
+
+/** Lv1 から lv になるまでに使うBPの合計 */
+export function expTotal(lv: number): number {
+  let sum = 0;
+  for (let l = 1; l < lv; l++) sum += expToNext(l);
+  return sum;
+}
+
 // ---------- その日のやること ----------
 
-/** ルーティン（その曜日のもの）＋ 期限がその日まで（過ぎたもの含む）のタスク */
+/** ログイン（毎日かならず付くタスク）のその日の状態 */
+export function loginStatus(state: GameState, dateStr: DateStr): Status {
+  const v = state.logins[dateStr];
+  return v === true ? 'done' : v === false ? 'failed' : 'todo';
+}
+
+/** 期限切れのタスク（前の日に「できなかった」になって、まだ終わっていないもの） */
+export function expiredTasks(state: GameState, dateStr: DateStr) {
+  return state.tasks.filter((t) => t.status === 'failed' && t.failedDate! < dateStr);
+}
+
+/** ログイン ＋ ルーティン（その曜日のもの）＋ 期限がその日まで（過ぎたもの含む）のタスク */
 export function itemsForDay(state: GameState, dateStr: DateStr): DayItem[] {
   const items: DayItem[] = [];
   const weekday = weekdayOf(dateStr);
   const log = state.routineLog[dateStr] ?? {};
+
+  if (dateStr >= state.loginSince) {
+    items.push({ type: 'login', id: 'login', name: CONFIG.LOGIN_NAME, tag: '生活', status: loginStatus(state, dateStr) });
+  }
 
   for (const r of state.routines) {
     if (!r.days.includes(weekday)) continue;
@@ -104,7 +142,8 @@ export function itemsForDay(state: GameState, dateStr: DateStr): DayItem[] {
 
   for (const t of state.tasks) {
     if (!t.due || t.due > dateStr) continue;
-    // その日より前に終わった・あきらめたものは出さない
+    // その日より前に終わった・あきらめたものは出さない。期限切れのあとで終わらせたものも数えない
+    if (t.lateDone) continue;
     if (t.status === 'done' && t.doneDate! < dateStr) continue;
     if (t.status === 'failed' && t.failedDate! < dateStr) continue;
     let status: Status = 'todo';
@@ -163,54 +202,113 @@ export function deleteRoutine(state: GameState, id: string) {
 
 // ---------- 達成・できなかった ----------
 
+/** 前の状態から次の状態に変えてよいか（12/11 決定のルール） */
+export function canChange(before: Status, next: Status, viaMenu = false): boolean {
+  if (before === next) return false;
+  if (before === 'done') return viaMenu && next === 'todo'; // 完了は「…」のメニューからだけ戻せる
+  if (before === 'failed') return next === 'done'; // できなかった → いつでも完了にできる
+  return true; // まだ → 完了 / できなかった
+}
+
 /**
- * status: "done" | "failed" | "todo"（"todo" は取り消し）
- * タスクはいつでも記録できる。ルーティンは今日の分だけ記録する。
+ * status: "done" | "failed" | "todo"（"todo" は「…」のメニューからの取り消し。viaMenu = true）
+ * タスクはいつでも記録できる。ルーティンは今日の分だけ記録する。ログインはここでは変えない。
  */
 export function setStatus(
   state: GameState,
-  item: { type: 'task' | 'routine'; id: string },
+  item: { type: 'task' | 'routine' | 'login'; id: string },
   status: Status,
   now = new Date(),
+  viaMenu = false,
 ): GameEvent[] {
   const day = today(state, now);
   const events: GameEvent[] = [];
+  if (item.type === 'login') return events;
   const before = statusOf(state, item, day);
-  if (before === status) return events;
+  if (!canChange(before, status, viaMenu)) return events;
+
+  const key = `${item.type}-${item.id}`;
+  const gained = (state.gained[day] ??= {});
 
   if (item.type === 'task') {
     const t = state.tasks.find((x) => x.id === item.id);
     if (!t) return events;
+    // 期限切れ（前の日に「できなかった」）のタスクを あとで終わらせた → BPなし・好感度だけ上がる
+    if (t.status === 'failed' && t.failedDate! < day && status === 'done') {
+      t.status = 'done';
+      t.doneDate = day;
+      t.lateDone = true;
+      state.totalDone += 1;
+      const c = state.chara;
+      if (c.hatched) c.affection = Math.min(CONFIG.AFFECTION_MAX, c.affection + CONFIG.AFFECTION_LATE);
+      events.push({ type: 'lateDone', affection: c.affection });
+      return events;
+    }
+    // 完了を取り消せるのは、その日に完了にしたものだけ（前の日の記録は変えない）
+    if (before === 'done' && t.doneDate !== day) return events;
     t.status = status;
     t.doneDate = status === 'done' ? day : null;
     t.failedDate = status === 'failed' ? day : null;
+    if (status === 'todo') t.lateDone = false;
   } else {
     const log = (state.routineLog[day] ??= {});
     if (status === 'todo') delete log[item.id];
     else log[item.id] = status;
   }
 
-  // BPの出し入れ
+  // BPの出し入れ（卵の間はBPがもらえない。12/11 決定）
   if (status === 'done') {
-    state.bp += CONFIG.BP_PER_ITEM;
+    const bp = state.chara.hatched ? CONFIG.BP_PER_ITEM : 0;
+    state.bp += bp;
+    gained[key] = bp;
     state.totalDone += 1;
-    events.push({ type: 'done', bp: CONFIG.BP_PER_ITEM });
+    events.push({ type: 'done', bp });
   } else if (before === 'done') {
     // 達成を取り消したら、もらったBPを返す（0より下にはしない）
-    state.bp = Math.max(0, state.bp - CONFIG.BP_PER_ITEM);
+    state.bp = Math.max(0, state.bp - (gained[key] ?? 0));
+    delete gained[key];
     state.totalDone = Math.max(0, state.totalDone - 1);
+    // 全部達成のボーナスも返す（もう一度全部終わらせたら、またもらえる）
+    if (state.bonusGiven[day]) {
+      state.bp = Math.max(0, state.bp - (gained.bonus ?? 0));
+      delete gained.bonus;
+      state.bonusGiven[day] = false;
+    }
   }
   if (status === 'failed') events.push({ type: 'failed' });
 
-  // 今日のやることを全部終わらせたらボーナス（1日1回）
-  const items = itemsForDay(state, day);
-  const allDone = items.length > 0 && items.every((i) => i.status === 'done');
-  if (allDone && !state.bonusGiven[day]) {
-    state.bonusGiven[day] = true;
-    state.bp += CONFIG.ALL_DONE_BONUS;
-    events.push({ type: 'allDone', bp: CONFIG.ALL_DONE_BONUS });
-  }
+  events.push(...checkAllDone(state, day));
   return events;
+}
+
+/** 今日のやることを全部終わらせたらボーナス（1日1回。ログインだけの日はなし） */
+function checkAllDone(state: GameState, day: DateStr): GameEvent[] {
+  const items = itemsForDay(state, day);
+  const real = items.filter((i) => i.type !== 'login');
+  const allDone = real.length > 0 && items.every((i) => i.status === 'done');
+  if (!allDone || state.bonusGiven[day]) return [];
+  state.bonusGiven[day] = true;
+  const bp = state.chara.hatched ? CONFIG.ALL_DONE_BONUS : 0;
+  state.bp += bp;
+  (state.gained[day] ??= {}).bonus = bp;
+  return [{ type: 'allDone', bp }];
+}
+
+// ---------- ログイン ----------
+
+/**
+ * その日に はじめてアプリを開いたとき。ログインのタスクが自動で達成になる。
+ * 連続日数の演出（login イベント）も出す
+ */
+export function login(state: GameState, now = new Date()): GameEvent[] {
+  const day = today(state, now);
+  if (day < state.loginSince || state.logins[day] === true) return [];
+  state.logins[day] = true;
+  const bp = state.chara.hatched ? CONFIG.BP_PER_ITEM : 0;
+  state.bp += bp;
+  (state.gained[day] ??= {})['login-login'] = bp;
+  state.totalDone += 1;
+  return [{ type: 'login', bp, streak: state.streak }, ...checkAllDone(state, day)];
 }
 
 // ---------- 成長（BPを使ってLvを上げる） ----------
@@ -225,8 +323,8 @@ export function feed(state: GameState, amount: number): GameEvent[] {
   state.bp -= give;
   chara.exp += give;
   const events: GameEvent[] = [{ type: 'fed', amount: give }];
-  while (chara.exp >= CONFIG.EXP_PER_LV) {
-    chara.exp -= CONFIG.EXP_PER_LV;
+  while (chara.exp >= expToNext(chara.lv)) {
+    chara.exp -= expToNext(chara.lv);
     chara.lv += 1;
     chara.maxLv = Math.max(chara.maxLv, chara.lv);
     events.push({ type: 'levelUp', lv: chara.lv });
@@ -234,7 +332,7 @@ export function feed(state: GameState, amount: number): GameEvent[] {
   const stageAfter = stageOf(chara);
   if (stageAfter.id !== stageBefore) events.push({ type: 'evolve', stage: stageAfter });
 
-  // 最終形態まで育てたら卒業 → なかまに入って、新しい卵がとどく
+  // 完全体まで育てたら卒業 → なかまに入って、新しい卵がとどく
   const gradIdx = CONFIG.STAGES.findIndex((x) => x.id === CONFIG.GRADUATE_STAGE);
   if (!chara.graduated && CONFIG.STAGES.indexOf(stageAfter) >= gradIdx) {
     chara.graduated = true;
@@ -284,13 +382,15 @@ export function closeDay(state: GameState, dateStr: DateStr): GameEvent[] {
   const unfinished = total - done;
   state.days[dateStr] = { total, done };
 
-  // やることが0件の日は数えない（連続も途切れない）
+  // やることが0件の日は数えない（ログインが付く前の日だけ）
   if (total === 0) return [];
 
   // 記録しなかったものは「できなかった」にする
   for (const i of items) {
     if (i.status !== 'todo') continue;
-    if (i.type === 'task') {
+    if (i.type === 'login') {
+      state.logins[dateStr] = false; // アプリを開かなかった日
+    } else if (i.type === 'task') {
       const t = state.tasks.find((x) => x.id === i.id)!;
       t.status = 'failed';
       t.failedDate = dateStr;
@@ -307,6 +407,7 @@ export function closeDay(state: GameState, dateStr: DateStr): GameEvent[] {
     state.streak += 1;
     state.bestStreak = Math.max(state.bestStreak, state.streak);
     state.skipStreak = 0;
+    state.zeroStreak = 0;
     if (!chara.hatched) {
       chara.eggDays += 1;
       if (chara.eggDays >= CONFIG.EGG_DAYS) {
@@ -325,6 +426,7 @@ export function closeDay(state: GameState, dateStr: DateStr): GameEvent[] {
   // サボった日（1つでも終わらなかった日）
   state.streak = 0;
   state.skipStreak += 1;
+  state.zeroStreak = done === 0 ? state.zeroStreak + 1 : 0;
 
   if (!chara.hatched) {
     // 卵の間にサボると割れる
@@ -334,23 +436,26 @@ export function closeDay(state: GameState, dateStr: DateStr): GameEvent[] {
     return events;
   }
 
-  // うまれたあとは Lv は下げず、親密度が下がる（残した数が多いほど大きく下がる）
-  const drop = CONFIG.AFFECTION_DOWN_BASE + CONFIG.AFFECTION_DOWN_PER_ITEM * unfinished;
+  // うまれたあとは Lv は下げず、好感度が下がる（やることのうち 何%終わらなかったか で決まる）
+  const drop = Math.round((CONFIG.AFFECTION_DOWN_MAX * unfinished) / total);
   chara.affection = Math.max(0, chara.affection - drop);
-  events.push({ type: 'affectionDown', drop, unfinished, affection: chara.affection, date: dateStr });
+  events.push({ type: 'affectionDown', drop, unfinished, total, affection: chara.affection, zeroStreak: state.zeroStreak, date: dateStr });
 
-  if (chara.affection <= 0) {
-    // 親密度が0になったら、愛想をつかしていなくなる → 新しい卵から
+  const zeroOut = state.zeroStreak >= CONFIG.LEAVE_AFTER_ZERO_DAYS;
+  if (chara.affection <= 0 || zeroOut) {
+    // 好感度が0になった・何もしない日がつづいた → 愛想をつかしていなくなる → 新しい卵から
     state.history.push({ ...chara, end: 'left', endDate: dateStr });
-    events.push({ type: 'left', name: charaName(chara), date: dateStr });
+    events.push({ type: 'left', name: charaName(chara), date: dateStr, reason: zeroOut ? 'zero' : 'affection' });
     state.chara = newEgg(addDays(dateStr, 1), Math.random, ownedKinds(state));
+    state.zeroStreak = 0;
   }
   return events;
 }
 
 // ---------- 中で使う道具 ----------
 
-function statusOf(state: GameState, item: { type: 'task' | 'routine'; id: string }, day: DateStr): Status {
+function statusOf(state: GameState, item: { type: 'task' | 'routine' | 'login'; id: string }, day: DateStr): Status {
+  if (item.type === 'login') return loginStatus(state, day);
   if (item.type === 'task') return state.tasks.find((x) => x.id === item.id)?.status ?? 'todo';
   return state.routineLog[day]?.[item.id] ?? 'todo';
 }

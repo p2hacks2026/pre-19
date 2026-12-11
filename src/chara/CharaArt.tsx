@@ -5,7 +5,7 @@
 //   卵:     public/images/chara/<種類>/egg-<ひびの数 0〜2>.png
 //   うまれたあと: public/images/chara/<種類>/<段階>-<表情>.png
 //   種類: mochidora / cookie / mokumoku / mochikko / tsunokko（config.ts の CHARA_KINDS）
-//   段階: baby（幼体）/ adult（成体）/ final（最終形態）
+//   段階: baby（幼体）/ adult（成体）/ complete（完全体）/ final（最終形態・いちばん豪華）
 //   表情: normal（ふつう）/ surprised（びっくり）/ sad（がっかり）
 // 絵が見つからないときは、下の SVG（仮の絵）を出す。
 // =============================================================

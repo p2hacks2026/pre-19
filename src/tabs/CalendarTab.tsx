@@ -10,7 +10,9 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
 import { CharaArt } from '../chara/CharaArt';
 import { CheckCircle } from '../components/ItemRow';
-import { Icon, InfinityMark, SCENE_SRC } from '../components/icons';
+import { Icon, InfinityMark } from '../components/icons';
+import { useScene } from '../components/scene';
+import { CONFIG } from '../game/config';
 import { TagChip } from '../components/ui';
 import { addDays, parseDate, toDateStr, WEEKDAYS } from '../game/date';
 import * as Rules from '../game/rules';
@@ -23,6 +25,7 @@ export function CalendarTab() {
   const t = parseDate(today);
   const [month, setMonth] = useState({ y: t.getFullYear(), m: t.getMonth() });
   const [picked, setPicked] = useState<string>(today);
+  const scene = useScene();
 
   const first = new Date(month.y, month.m, 1);
   const start = addDays(toDateStr(first), -first.getDay()); // 日曜はじまり
@@ -39,8 +42,8 @@ export function CalendarTab() {
   return (
     <div>
       {/* 空とキャラ */}
-      <div className="relative h-[230px] overflow-hidden bg-gradient-to-b from-[#bcdcff] to-[#fff0db]" aria-hidden="true">
-        <img src={SCENE_SRC} alt="" className="absolute inset-x-0 top-[-20px] w-full opacity-90" draggable={false} />
+      <div className="scene-dim relative h-[230px] overflow-hidden" style={{ background: scene.sky.replace(/42%/g, '100%') }} aria-hidden="true">
+        <img src={scene.src} alt="" className="absolute inset-x-0 top-[-20px] w-full opacity-90" draggable={false} />
         <div className="absolute top-[22px] left-1/2 w-[200px] -translate-x-1/2">
           <CharaArt chara={state.chara} face={state.streak > 0 ? 'surprised' : 'normal'} className="w-full" />
         </div>
@@ -52,7 +55,7 @@ export function CalendarTab() {
           <span className="grid size-[52px] shrink-0 place-items-center rounded-full border border-[#d6e4f7] bg-white/80">
             <InfinityMark className="w-[30px]" />
           </span>
-          <p className="text-[length:calc(26px*var(--fs))] font-black text-ink">
+          <p className="text-[length:calc(26px*var(--fs))] font-black text-[#1f2945]">
             {state.streak > 0 ? (
               <>
                 <span className="tabular">{state.streak}</span>日連続！
@@ -61,7 +64,13 @@ export function CalendarTab() {
               <span className="text-xl">今日からスタート！</span>
             )}
           </p>
-          {state.bestStreak > 0 && <span className="ml-auto text-right text-[length:calc(11px*var(--fs))] font-bold text-ink2">さいこう<br /><span className="tabular">{state.bestStreak}</span>日</span>}
+          {state.bestStreak > 0 && (
+            <span className="ml-auto rounded-2xl bg-white/80 px-2.5 py-1 text-right text-[length:calc(12px*var(--fs))] leading-tight font-bold text-[#2f3a5c]">
+              さいこう
+              <br />
+              <span className="tabular text-base font-black text-[#1f2945]">{state.bestStreak}</span>日
+            </span>
+          )}
         </div>
 
         {/* 月のカレンダー */}
@@ -164,7 +173,7 @@ function isCleared(state: GameState, d: string) {
 
 interface Row {
   key: string;
-  type: 'task' | 'routine';
+  type: 'task' | 'routine' | 'login';
   name: string;
   tag: string;
   status: Status;
@@ -174,7 +183,7 @@ interface Row {
 function rowsOf(state: GameState, date: string, today: string): Row[] {
   if (date >= today) {
     return Rules.itemsForDay(state, date)
-      .filter((i) => date === today || i.type === 'routine' || i.due === date)
+      .filter((i) => date === today || i.type === 'routine' || (i.type === 'task' && i.due === date))
       .map((i) => ({ key: `${i.type}-${i.id}`, type: i.type, name: i.name, tag: i.tag, status: i.status }))
       .sort(taskFirst);
   }
@@ -184,6 +193,9 @@ function rowsOf(state: GameState, date: string, today: string): Row[] {
     const r = state.routines.find((x) => x.id === id);
     if (r) rows.push({ key: `r-${id}`, type: 'routine', name: r.name, tag: r.tag, status });
   }
+  if (date >= state.loginSince && date in state.logins) {
+    rows.push({ key: 'login', type: 'login', name: CONFIG.LOGIN_NAME, tag: '生活', status: state.logins[date] ? 'done' : 'failed' });
+  }
   for (const t of state.tasks) {
     if (t.doneDate === date) rows.push({ key: `t-${t.id}`, type: 'task', name: t.name, tag: t.tag, status: 'done' });
     else if (t.failedDate === date) rows.push({ key: `t-${t.id}`, type: 'task', name: t.name, tag: t.tag, status: 'failed' });
@@ -191,9 +203,10 @@ function rowsOf(state: GameState, date: string, today: string): Row[] {
   return rows.sort(taskFirst);
 }
 
-/** タスクを先に、そのあとルーティン（同じ種類の中では、できたものが先） */
+/** タスクを先に、そのあとルーティン、さいごにログイン（同じ種類の中では、できたものが先） */
+const TYPE_ORDER = { task: 0, routine: 1, login: 2 } as const;
 function taskFirst(a: Row, b: Row) {
-  if (a.type !== b.type) return a.type === 'task' ? -1 : 1;
+  if (a.type !== b.type) return TYPE_ORDER[a.type] - TYPE_ORDER[b.type];
   return Number(a.status !== 'done') - Number(b.status !== 'done');
 }
 

@@ -6,7 +6,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, type ReactNode } from 'react';
 import { CONFIG, tagStyle } from '../game/config';
-import { Icon } from './icons';
+import { Icon, type IconName } from './icons';
 
 /** 白いカード（角が大きく丸い・うすい線と影） */
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
@@ -373,5 +373,49 @@ export function TimeField({ value, onChange }: { value: string; onChange: (v: st
         )}
       </span>
     </div>
+  );
+}
+
+/** 小さいメニュー（「…」を押したときなど）。親に relative をつけて使う */
+export function Menu({ children, className = '' }: { children: React.ReactNode; className?: string }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: -4, scale: 0.97 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.97 }}
+      transition={{ duration: 0.12 }}
+      className={`absolute z-20 mt-1 flex min-w-[168px] flex-col gap-0.5 rounded-[20px] border-[0.5px] border-line bg-card p-1.5 shadow-[var(--shadow-lift)] ${className}`}
+      role="menu"
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+export function MenuItem({
+  children,
+  onClick,
+  icon,
+  danger,
+  active,
+}: {
+  children: React.ReactNode;
+  onClick: () => void;
+  icon?: IconName;
+  danger?: boolean;
+  active?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      onClick={onClick}
+      className={`flex h-11 items-center gap-2.5 rounded-[14px] px-3.5 text-left text-[length:calc(15px*var(--fs))] font-bold whitespace-nowrap hover:bg-bg ${
+        danger ? 'text-ng' : active ? 'bg-bg text-blue' : 'text-ink'
+      }`}
+    >
+      {icon && <Icon name={icon} className="size-5" />}
+      {children}
+    </button>
   );
 }

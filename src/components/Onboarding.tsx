@@ -112,7 +112,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                 <p className="mt-1 text-ink2">
                   卵が割れて、新しい卵からやり直し。
                   <br />
-                  うまれたあとも、サボると親密度が下がって、
+                  うまれたあとも、サボると好感度が下がって、
                   <br />
                   何日もつづくと愛想をつかして いなくなっちゃう。
                 </p>

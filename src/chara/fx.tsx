@@ -10,7 +10,7 @@ import { useSyncExternalStore } from 'react';
 import { prefersReducedMotion } from './motionPref';
 
 type Particle =
-  | { id: number; kind: 'text'; text: string; x: number; y: number }
+  | { id: number; kind: 'text'; text: string; x: number; y: number; big?: boolean }
   | { id: number; kind: 'orb'; x: number; y: number; dx: number; dy: number; bend: number; delay: number };
 
 let particles: Particle[] = [];
@@ -35,8 +35,8 @@ export const fx = {
     target = el;
   },
 
-  floatText(text: string, rect: DOMRect) {
-    set([...particles, { id: nextId++, kind: 'text', text, x: rect.left + rect.width / 2, y: rect.top }]);
+  floatText(text: string, rect: DOMRect, big = false) {
+    set([...particles, { id: nextId++, kind: 'text', text, x: rect.left + rect.width / 2, y: rect.top, big }]);
   },
 
   /** BPの玉をキャラに向かって飛ばす。全部とどいたら終わる */
@@ -83,11 +83,17 @@ export function FxLayer() {
         p.kind === 'text' ? (
           <motion.span
             key={p.id}
-            className="absolute -translate-x-1/2 rounded-full bg-white/90 px-2 py-0.5 text-sm font-black text-main-dark shadow-[var(--shadow-soft)]"
+            className={`absolute -translate-x-1/2 rounded-full font-black whitespace-nowrap shadow-[var(--shadow-soft)] ${
+              p.big ? 'bg-[#ffd66e] px-3.5 py-1 text-base text-[#5a3b00]' : 'bg-white/90 px-2 py-0.5 text-sm text-main-dark'
+            }`}
             style={{ left: p.x, top: p.y }}
-            initial={{ y: 0, opacity: 0 }}
-            animate={{ y: [0, -14, -46], opacity: [0, 1, 0] }}
-            transition={{ duration: 1.1, times: [0, 0.2, 1], ease: 'easeOut' }}
+            initial={{ y: 0, opacity: 0, scale: p.big ? 0.7 : 1 }}
+            animate={
+              p.big
+                ? { y: [0, -14, -30, -50], opacity: [0, 1, 1, 0], scale: [0.7, 1.1, 1, 1] }
+                : { y: [0, -14, -46], opacity: [0, 1, 0] }
+            }
+            transition={{ duration: p.big ? 2 : 1.1, times: p.big ? [0, 0.15, 0.75, 1] : [0, 0.2, 1], ease: 'easeOut' }}
             onAnimationComplete={() => remove(p.id)}
           >
             {p.text}

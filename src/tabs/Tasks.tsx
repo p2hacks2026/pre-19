@@ -4,14 +4,15 @@
 //   上に「タスク」と残り件数、右上に「並べ替え」（今日まで／すべて／期限なし／終わった）
 //   タグは一列に並べて、増えたら横にスライド
 //   期限ごとにグループ分けして、今日やるものが一番上
-//   行の「…」で「編集する」「削除する」。右下の＋で追加シート
+//   行の「…」で「編集する」「削除する」（完了したものは「完了をとりけす」も）。右下の＋で追加シート
+//   12/11 決定: 期限切れ（前の日に できなかった）は消さずに白黒で残す。あとで完了すると 好感度だけ上がる
 // =============================================================
 
 import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
 import { Icon } from '../components/icons';
 import { ItemRow } from '../components/ItemRow';
-import { Choice, Empty, Fab, Field, inputClass, MainButton, Sheet, TagPicker, TimeField } from '../components/ui';
+import { Choice, Empty, Fab, Field, inputClass, MainButton, Menu, MenuItem, Sheet, TagPicker, TimeField } from '../components/ui';
 import { CONFIG } from '../game/config';
 import { addDays, daysBetween, formatDate, parseDate, WEEKDAYS } from '../game/date';
 import * as Rules from '../game/rules';
@@ -30,12 +31,12 @@ export function Tasks() {
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [editing, setEditing] = useState<Task | 'new' | null>(null);
 
-  // 今日より前に終わったものは「終わった」でだけ見せる
-  const finishedBefore = (t: Task) =>
-    (t.status === 'done' && t.doneDate! < today) || (t.status === 'failed' && t.failedDate! < today);
+  // 今日より前に終わったものは「終わった」でだけ見せる（期限切れでまだのものは残す）
+  const finishedBefore = (t: Task) => t.status === 'done' && t.doneDate! < today;
+  const isLate = (t: Task) => t.status === 'failed' && t.failedDate! < today;
 
   let list = state.tasks.filter((t) => tag === 'すべてのタグ' || t.tag === tag);
-  if (show === '終わった') list = list.filter((t) => t.status !== 'todo');
+  if (show === '終わった') list = list.filter((t) => t.status === 'done' || (t.status === 'failed' && !isLate(t)));
   else list = list.filter((t) => !finishedBefore(t));
   if (show === '今日まで') list = list.filter((t) => t.due && t.due <= today);
   if (show === '期限なし') list = list.filter((t) => !t.due);
@@ -124,7 +125,8 @@ export function Tasks() {
                         name={t.name}
                         tag={t.tag}
                         status={t.status}
-                        meta={dueText(t, today)}
+                        meta={isLate(t) ? `期限切れ・完了すると ♥+${CONFIG.AFFECTION_LATE}` : dueText(t, today)}
+                        late={isLate(t)}
                         onStatus={(next, rect) => act((s) => Rules.setStatus(s, { type: 'task', id: t.id }, next), rect)}
                         trailing={
                           <button
@@ -143,6 +145,17 @@ export function Tasks() {
                           <>
                             <div className="fixed inset-0 z-10" onClick={() => setMenuFor(null)} />
                             <Menu className="right-2 top-[calc(100%-10px)]">
+                              {t.status === 'done' && t.doneDate === today && (
+                                <MenuItem
+                                  icon="back"
+                                  onClick={() => {
+                                    setMenuFor(null);
+                                    act((s) => Rules.setStatus(s, { type: 'task', id: t.id }, 'todo', undefined, true));
+                                  }}
+                                >
+                                  完了をとりけす
+                                </MenuItem>
+                              )}
                               <MenuItem
                                 icon="pencil"
                                 onClick={() => {
@@ -173,7 +186,7 @@ export function Tasks() {
               </motion.ul>
             </section>
           ))}
-          <p className="pt-2 text-center text-[length:calc(11px*var(--fs))] text-mute">右にスワイプで完了・左でできなかった</p>
+          <p className="pt-2 text-center text-[length:calc(11px*var(--fs))] text-mute">右にスワイプで完了・左でできなかった（完了のとりけしは「…」から）</p>
         </div>
       ) : (
         <Empty>{show === '終わった' ? '終わったタスクはまだありません' : 'やることはありません。右下の ＋ から追加しよう'}</Empty>
@@ -185,49 +198,6 @@ export function Tasks() {
         {editing !== null && <TaskForm task={editing === 'new' ? null : editing} today={today} onDone={() => setEditing(null)} />}
       </Sheet>
     </div>
-  );
-}
-
-function Menu({ children, className = '' }: { children: React.ReactNode; className?: string }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: -4, scale: 0.97 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.97 }}
-      transition={{ duration: 0.12 }}
-      className={`absolute z-20 mt-1 flex min-w-[168px] flex-col gap-0.5 rounded-[20px] border-[0.5px] border-line bg-card p-1.5 shadow-[var(--shadow-lift)] ${className}`}
-      role="menu"
-    >
-      {children}
-    </motion.div>
-  );
-}
-
-function MenuItem({
-  children,
-  onClick,
-  icon,
-  danger,
-  active,
-}: {
-  children: React.ReactNode;
-  onClick: () => void;
-  icon?: 'pencil' | 'trash';
-  danger?: boolean;
-  active?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      role="menuitem"
-      onClick={onClick}
-      className={`flex h-11 items-center gap-2.5 rounded-[14px] px-3.5 text-left text-[length:calc(15px*var(--fs))] font-bold whitespace-nowrap hover:bg-bg ${
-        danger ? 'text-ng' : active ? 'bg-bg text-blue' : 'text-ink'
-      }`}
-    >
-      {icon && <Icon name={icon} className="size-5" />}
-      {children}
-    </button>
   );
 }
 
@@ -354,6 +324,19 @@ export function TaskForm({ task, today, onDone }: { task: Task | null; today: st
       <MainButton type="submit" className="w-full" disabled={!name.trim()}>
         {task ? '保存する' : '追加する'}
       </MainButton>
+      {task?.status === 'done' && task.doneDate === today && (
+        <button
+          type="button"
+          onClick={() => {
+            act((s) => Rules.setStatus(s, { type: 'task', id: task.id }, 'todo', undefined, true));
+            onDone();
+          }}
+          className="flex w-full items-center justify-center gap-1.5 rounded-full border border-line py-2.5 text-sm font-bold text-ink2"
+        >
+          <Icon name="back" className="size-4" />
+          完了をとりけす（もらったBPも返す）
+        </button>
+      )}
       {task && (
         <button
           type="button"

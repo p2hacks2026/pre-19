@@ -7,7 +7,8 @@
 //   行は時刻つき（早い順）。行を押すと編集。点線の枠か「〇曜にルーティンを追加」で追加
 //   「他の曜日からコピー」で、別の曜日の内容をこの曜日にも入れる
 //   くりかえし（12/11 決定）: 毎日／毎週（1つの曜日）／カスタム（毎週 火・金 のように選ぶ）
-//   達成の記録はホームの「タスク」シート（ルーティン）から
+//   達成の記録はホームの「タスク」シート（ルーティン）からと、ここ（今日の曜日だけ「できた」ボタン。12/11 決定）
+//   完了のとりけしは、行を押した編集シートの「今日の完了をとりけす」から
 // =============================================================
 
 import { AnimatePresence, motion } from 'motion/react';
@@ -145,11 +146,13 @@ function Routines() {
           {list.map((r) => {
             const st = isToday ? log[r.id] : undefined;
             return (
-              <motion.li key={r.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <motion.li key={r.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="relative">
                 <button
                   type="button"
                   onClick={() => setEditing(r)}
-                  className="flex h-[54px] w-full items-center gap-3 rounded-full border border-line bg-card px-5 text-left shadow-[0_2px_4px_rgb(31_41_69/0.08)] transition-colors hover:bg-bg"
+                  className={`flex h-[54px] w-full items-center gap-3 rounded-full border border-line bg-card pl-5 text-left shadow-[0_2px_4px_rgb(31_41_69/0.08)] transition-colors hover:bg-bg ${
+                    isToday && st !== 'done' ? 'pr-[86px]' : 'pr-5'
+                  }`}
                 >
                   <span className="tabular w-[46px] shrink-0 text-[length:calc(15px*var(--fs))] font-black text-blue-strong">{r.time ?? '—'}</span>
                   <span className="min-w-0 flex-1">
@@ -159,6 +162,17 @@ function Routines() {
                   <TagChip tag={r.tag} />
                   {st === 'done' && <Icon name="check" className="size-4 text-ok" strokeWidth={2.4} />}
                 </button>
+                {isToday && st !== 'done' && (
+                  <button
+                    type="button"
+                    onClick={(e) => act((s) => Rules.setStatus(s, { type: 'routine', id: r.id }, 'done'), e.currentTarget.getBoundingClientRect())}
+                    aria-label={`「${r.name}」をできたにする`}
+                    className="absolute top-1/2 right-2 flex h-[38px] -translate-y-1/2 items-center gap-1 rounded-full bg-ok px-3 text-xs font-bold text-white shadow-[0_2px_6px_rgb(46_158_85/0.35)]"
+                  >
+                    <Icon name="check" className="size-4" strokeWidth={2.4} />
+                    できた
+                  </button>
+                )}
               </motion.li>
             );
           })}
@@ -179,16 +193,18 @@ function Routines() {
         <Icon name="plus" className="size-5" strokeWidth={2.6} />
         {WEEKDAYS[wd]}曜にルーティンを追加
       </MainButton>
-      <p className="mt-3 text-center text-[length:calc(11px*var(--fs))] text-mute">終わったかどうかは、ホームの「タスク」→「ルーティン」で記録</p>
+      <p className="mt-3 text-center text-[length:calc(11px*var(--fs))] text-mute">今日の曜日は「できた」で記録できます（ホームの「タスク」→「ルーティン」からも）</p>
 
       <Sheet open={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'ルーティンを追加' : 'ルーティンを編集'}>
-        {editing !== null && <RoutineForm routine={editing === 'new' ? null : editing} wd={wd} onDone={() => setEditing(null)} />}
+        {editing !== null && (
+          <RoutineForm routine={editing === 'new' ? null : editing} wd={wd} doneToday={editing !== 'new' && log[editing.id] === 'done'} onDone={() => setEditing(null)} />
+        )}
       </Sheet>
     </>
   );
 }
 
-function RoutineForm({ routine, wd, onDone }: { routine: Routine | null; wd: number; onDone: () => void }) {
+function RoutineForm({ routine, wd, doneToday, onDone }: { routine: Routine | null; wd: number; doneToday?: boolean; onDone: () => void }) {
   const [name, setName] = useState(routine?.name ?? '');
   const [days, setDays] = useState<number[]>(routine?.days ?? [wd]);
   const [repeat, setRepeat] = useState<Repeat>(() => repeatOf(routine?.days ?? [wd]));
@@ -293,6 +309,19 @@ function RoutineForm({ routine, wd, onDone }: { routine: Routine | null; wd: num
       <MainButton type="submit" className="w-full" disabled={!name.trim() || !days.length}>
         {routine ? '保存する' : '追加する'}
       </MainButton>
+      {routine && doneToday && (
+        <button
+          type="button"
+          onClick={() => {
+            act((s) => Rules.setStatus(s, { type: 'routine', id: routine.id }, 'todo', undefined, true));
+            onDone();
+          }}
+          className="flex w-full items-center justify-center gap-1.5 rounded-full border border-line py-2.5 text-sm font-bold text-ink2"
+        >
+          <Icon name="back" className="size-4" />
+          今日の完了をとりけす（もらったBPも返す）
+        </button>
+      )}
       {routine && (
         <button
           type="button"

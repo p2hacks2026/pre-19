@@ -13,7 +13,7 @@ import { isOnboarded, markOnboarded, Onboarding } from './components/Onboarding'
 import { useTheme } from './components/theme';
 import { checkDate, useGame } from './store';
 import { CalendarTab } from './tabs/CalendarTab';
-import { Home } from './tabs/Home';
+import { Home, HOME_TAB_EVENT } from './tabs/Home';
 import { Other } from './tabs/Other';
 import { RoutineTab } from './tabs/RoutineTab';
 import { Tasks } from './tabs/Tasks';
@@ -96,7 +96,11 @@ export function App() {
             <button
               key={t.id}
               type="button"
-              onClick={() => setTab(t.id)}
+              onClick={() => {
+                // ホームにいるときに「ホーム」を押したら、開いているシートや成長画面をしまう
+                if (t.id === 'home' && tab === 'home') window.dispatchEvent(new Event(HOME_TAB_EVENT));
+                setTab(t.id);
+              }}
               aria-current={active ? 'page' : undefined}
               className={`relative flex h-14 w-[72px] flex-col items-center justify-center gap-[3px] text-[length:calc(10px*var(--fs))] transition-colors ${
                 active ? 'font-bold text-blue' : 'text-ink2'

@@ -2,30 +2,34 @@
 // Home.tsx  ホームタブ（Figma「画面案 v3実験」のホームA・卵の3日間・成長）
 //
 // 画面は3つの形がある:
-//   ふだん      … 朝の景色・日付と時刻・ふきだし・キャラ・「成長」「タスク」ボタン
+//   ふだん      … 時間帯の景色（朝・昼・夜）・日付と時刻・ふきだし・キャラ・「成長」「タスク」ボタン
 //   タスク      … 「タスク」を押すと下からシートが出る（今日のタスク／ルーティン）
-//   成長        … 「成長」を押すと別の画面。BPを長押しで使ってLvを上げる
+//                  下にスワイプ・景色を押す・下の「ホーム」を押すと しまう
+//   成長        … 「成長」を押すと別の画面。BPをあげてLvを上げる（1Lv分／ぜんぶ）
 // 置き場所は Figma の 390px 幅の数字をそのまま使い、画面の幅に合わせて拡大・縮小する（s 倍）。
 //
 // キャラのリアクションの流れ:
 //   1. どこかのタブでボタンが押される → store.act() がルールを実行
 //   2. 返ってきたイベントが「順番待ち」（chara/stage.ts）に入る
 //   3. ホームが表示されているとき、playEvent() で1つずつ セリフ＋動き を再生する
+//   リアクションの途中は、次の「完了」「できなかった」や「成長」は押せない（12/11 決定）
 // 動きの中身は chara/CharaStage.tsx、セリフは chara/serifs.ts にある。
 // =============================================================
 
-import { animate, AnimatePresence, motion, useMotionValue, useTransform } from 'motion/react';
+import { animate, AnimatePresence, motion, useDragControls, useMotionValue, useTransform, type DragControls } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Face } from '../chara/CharaArt';
 import { CharaStage, charaCtl } from '../chara/CharaStage';
 import { roulette, RouletteOverlay } from '../chara/EggRoulette';
 import { fx } from '../chara/fx';
 import { wait } from '../chara/motionPref';
-import { greeting, persona, pick, SERIFS } from '../chara/serifs';
+import { doneLine, greeting, persona, pick, SERIFS, tierOf } from '../chara/serifs';
+import { buzz, playSound } from '../chara/sfx';
 import { stage, useStage, type Queued } from '../chara/stage';
-import { BangBadge, Icon, InfinityMark, SCENE_SRC } from '../components/icons';
+import { BangBadge, Icon, InfinityMark } from '../components/icons';
 import { ItemRow } from '../components/ItemRow';
-import { Segmented, Sheet } from '../components/ui';
+import { useScene } from '../components/scene';
+import { Menu, MenuItem, Segmented, Sheet } from '../components/ui';
 import { CONFIG } from '../game/config';
 import { daysBetween, formatDate, parseDate, timeKey, WEEKDAYS } from '../game/date';
 import * as Rules from '../game/rules';
@@ -38,9 +42,13 @@ type View = 'main' | 'grow';
 /** 下のタブバーの高さ（シートやパネルはこの上に置く） */
 const NAV = 'calc(env(safe-area-inset-bottom) + 75px)';
 
+/** 下の「ホーム」タブを、ホームにいるときに押した（App.tsx から送る） */
+export const HOME_TAB_EVENT = 'home-tab-pressed';
+
 export function Home() {
   const state = useGame();
   const st = useStage();
+  const scene = useScene();
   const [face, setFace] = useState<Face>('normal');
   const [view, setView] = useState<View>('main');
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -53,6 +61,7 @@ export function Home() {
   const look = st.look ?? state.chara; // 再生中は少し前の姿を見せる
   const items = Rules.itemsForDay(state, today);
   const todoCount = items.filter((i) => i.status === 'todo').length;
+  const busy = st.playing || st.queue.length > 0;
 
   // ---------- 再生 ----------
   useEffect(() => {
@@ -98,6 +107,16 @@ export function Home() {
     if (!look.hatched && view === 'grow') setView('main');
   }, [look.hatched, view]);
 
+  // 下の「ホーム」を押したら、シートや成長画面をしまって ふだんの画面にもどる
+  useEffect(() => {
+    const onHome = () => {
+      setSheetOpen(false);
+      setView('main');
+    };
+    window.addEventListener(HOME_TAB_EVENT, onHome);
+    return () => window.removeEventListener(HOME_TAB_EVENT, onHome);
+  }, []);
+
   // ---------- ふきだし ----------
   let title = st.message || reminder(state) || greeting(state.chara);
   let sub: string | null = null;
@@ -110,8 +129,8 @@ export function Home() {
       else title = P.maxed;
     } else if (!look.hatched) {
       title = `きょうは ${look.eggDays + 1}日目！`;
-      sub = '今日のタスクをぜんぶ終わらせよう';
-    } else if (items.length === 0) {
+      sub = '今日のやることを ぜんぶ終わらせよう';
+    } else if (items.length <= 1) {
       sub = 'タスクを入れて 驚かせてね';
     } else if (todoCount > 0) {
       sub = `まだのやることが ${todoCount}つ あるよ`;
@@ -122,7 +141,7 @@ export function Home() {
 
   const grow = view === 'grow';
   const talk = () => {
-    if (!stage.get().playing) stage.enqueue([{ type: 'talk' }], structuredClone(state.chara), null);
+    if (!stage.busy()) stage.enqueue([{ type: 'talk' }], structuredClone(state.chara), null);
   };
 
   return (
@@ -133,16 +152,16 @@ export function Home() {
         height: `max(100dvh, ${px(grow ? 700 : 620)}px)`,
       }}
     >
-      {/* 背景（朝の景色）。ダークモードでは scene-dim で少し暗くなる */}
-      <div className="scene-dim absolute inset-0" style={{ background: 'linear-gradient(to bottom, #bcdcff, #fff0db 42%, #cdebc2 42%)' }} />
-      <img src={SCENE_SRC} alt="" aria-hidden="true" className="scene-dim pointer-events-none absolute inset-x-0 top-0 w-full select-none" draggable={false} />
-      <div className="scene-dim absolute inset-x-0 bottom-0 bg-[#cdebc2]" style={{ top: px(840) }} />
+      {/* 背景（時間帯で 朝・昼・夜）。ダークモードでは scene-dim で少し暗くなる */}
+      <div className="scene-dim absolute inset-0" style={{ background: scene.sky }} />
+      <img src={scene.src} alt="" aria-hidden="true" className="scene-dim pointer-events-none absolute inset-x-0 top-0 w-full select-none" draggable={false} />
+      <div className="scene-dim absolute inset-x-0 bottom-0" style={{ top: px(840), background: scene.ground }} />
 
       <div className="absolute inset-x-0 top-[env(safe-area-inset-top)] bottom-0">
         {/* 左上: もどる（成長）／デモ用の「次の日へ」 */}
-        <div className="absolute" style={{ left: px(14), top: px(grow ? 16 : 10) }}>
+        <div className="absolute z-[1]" style={{ left: px(14), top: px(grow ? 16 : 10) }}>
           {grow ? (
-            <button type="button" onClick={() => setView('main')} className="flex items-center gap-1 py-1 text-sm font-bold text-blue">
+            <button type="button" onClick={() => setView('main')} className="flex items-center gap-1 rounded-full bg-card/80 py-1 pr-3 pl-1.5 text-sm font-bold text-blue backdrop-blur">
               <Icon name="back" className="size-[22px]" />
               ホーム
             </button>
@@ -154,7 +173,7 @@ export function Home() {
                 nextDay();
               }}
               title="発表のデモ用。アプリの中の日付を1日進める"
-              className="rounded-full border border-dashed border-sky/40 bg-white/60 px-3 py-1.5 text-xs font-bold text-sky backdrop-blur"
+              className="rounded-full border border-dashed border-sky/40 bg-white/70 px-3 py-1.5 text-xs font-bold text-sky backdrop-blur"
             >
               次の日へ ▶
             </button>
@@ -162,7 +181,7 @@ export function Home() {
         </div>
 
         {/* 右上: BP と 連続日数 */}
-        <Pill className="absolute" style={{ right: px(14), top: px(8) }} label={`びっくりポイント ${state.bp}`}>
+        <Pill className="absolute z-[1]" style={{ right: px(14), top: px(8) }} label={`びっくりポイント ${state.bp}`}>
           <BangBadge size={24} />
           <span className="tabular text-[length:calc(15px*var(--fs))] font-bold">{state.bp}</span>
         </Pill>
@@ -178,10 +197,10 @@ export function Home() {
         </AnimatePresence>
 
         {/* 日付と時刻 */}
-        <AnimatePresence>{!grow && <DateTime today={today} top={px(58)} />}</AnimatePresence>
+        <AnimatePresence>{!grow && <DateTime today={today} top={px(58)} color={scene.text} />}</AnimatePresence>
 
-        {/* ふきだし */}
-        <div className="absolute inset-x-3 flex justify-center" style={{ top: px(grow ? 150 : 132) }}>
+        {/* ふきだし（成長画面では、大きくなったキャラに隠れないように上に出す） */}
+        <div className="absolute inset-x-3 z-[2] flex justify-center" style={{ top: px(grow ? 62 : 132) }}>
           <AnimatePresence mode="popLayout">
             <motion.div
               key={title + (sub ?? '')}
@@ -202,14 +221,14 @@ export function Home() {
         <motion.div
           className="absolute left-1/2 rounded-[50%] bg-[#1f2945]/15 blur-[3px]"
           style={{ width: px(91), height: px(13), marginLeft: px(-45.5), top: px(344) }}
-          animate={{ y: grow ? px(38) : 0, scaleX: grow ? 1.12 : 1 }}
+          animate={{ y: grow ? px(34) : 0, scaleX: grow ? 1.1 : 1 }}
           transition={{ type: 'spring', stiffness: 200, damping: 26 }}
           aria-hidden="true"
         />
         <motion.div
           className="absolute left-1/2"
           style={{ width: px(170), height: px(170), marginLeft: px(-85), top: px(190) }}
-          animate={{ scale: grow ? 300 / 170 : 1, y: grow ? px(-14) : 0 }}
+          animate={{ scale: grow ? 255 / 170 : 1, y: grow ? px(12) : 0 }}
           transition={{ type: 'spring', stiffness: 200, damping: 26 }}
         >
           <CharaStage chara={look} face={face} onTap={talk} className="size-full" />
@@ -225,10 +244,12 @@ export function Home() {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.15 }}
             >
-              <div className="absolute inset-x-0 flex flex-col items-center gap-1.5" style={{ top: px(370) }}>
-                {look.hatched ? <LvGauge chara={look} /> : <EggGauge chara={look} />}
+              <div className="absolute inset-x-0 flex justify-center" style={{ top: px(366) }}>
+                <div className="flex flex-col items-center gap-1.5 rounded-2xl bg-card/85 px-3.5 py-2 shadow-[0_2px_8px_rgb(31_41_69/0.1)] backdrop-blur">
+                  {look.hatched ? <LvGauge chara={look} /> : <EggGauge chara={look} />}
+                </div>
               </div>
-              <div className="absolute left-1/2 flex w-[300px] -translate-x-1/2 flex-col gap-2.5" style={{ top: px(414) }}>
+              <div className="absolute left-1/2 flex w-[300px] -translate-x-1/2 flex-col gap-2.5" style={{ top: px(448) }}>
                 {look.hatched ? (
                   <BigButton icon="grow" onClick={() => setView('grow')}>
                     成長
@@ -237,7 +258,7 @@ export function Home() {
                   <BigButton
                     icon="grow"
                     locked
-                    onClick={(e) => act((s) => Rules.feed(s, CONFIG.FEED_AMOUNT), e.currentTarget.getBoundingClientRect())}
+                    onClick={(e) => act((s) => Rules.feed(s, 1), e.currentTarget.getBoundingClientRect())}
                   >
                     成長
                   </BigButton>
@@ -251,13 +272,28 @@ export function Home() {
         </AnimatePresence>
 
         {/* 成長パネル */}
-        <AnimatePresence>{grow && <GrowPanel chara={look} bp={state.bp} top={px(486)} />}</AnimatePresence>
+        <AnimatePresence>{grow && <GrowPanel chara={look} bp={state.bp} busy={busy} top={px(486)} />}</AnimatePresence>
 
-        {/* 今日のやること（下から出るシート） */}
+        {/* 今日のやること（下から出るシート）。景色を押すと しまう */}
         <AnimatePresence>
-          {sheetOpen && !grow && <TodaySheet items={items} today={today} state={state} top={px(418)} onClose={() => setSheetOpen(false)} />}
+          {sheetOpen && !grow && (
+            <motion.button
+              key="sheet-backdrop"
+              type="button"
+              aria-label="タスクをしまう"
+              className="absolute inset-0 z-[3] cursor-default"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setSheetOpen(false)}
+            />
+          )}
+          {sheetOpen && !grow && <TodaySheet key="sheet" items={items} today={today} state={state} busy={busy} onClose={() => setSheetOpen(false)} />}
         </AnimatePresence>
       </div>
+
+      {/* その日はじめて開いたときの「〇日連続！」 */}
+      <AnimatePresence>{st.banner && <StreakBanner streak={st.banner.streak} />}</AnimatePresence>
 
       {/* 新しい卵のルーレット（いなくなった・卵が割れたあと） */}
       <RouletteOverlay />
@@ -290,7 +326,7 @@ function useNow() {
   return now;
 }
 
-function DateTime({ today, top }: { today: string; top: number }) {
+function DateTime({ today, top, color }: { today: string; top: number; color: string }) {
   const now = useNow();
   const d = parseDate(today);
   return (
@@ -298,8 +334,8 @@ function DateTime({ today, top }: { today: string; top: number }) {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="absolute inset-x-0 text-center font-bold text-sky"
-      style={{ top }}
+      className="absolute inset-x-0 text-center font-bold"
+      style={{ top, color }}
     >
       <p className="text-sm">
         {d.getMonth() + 1}月{d.getDate()}日 {WEEKDAYS[d.getDay()]}曜日
@@ -325,11 +361,11 @@ function Pill({ children, className = '', style, label }: { children: ReactNode;
   );
 }
 
-/** 親密度のハート（5こ）。サボると減り、0になるといなくなる */
+/** 好感度のハート（5こ）。サボると減り、0になるといなくなる */
 export function Hearts({ affection, className = '' }: { affection: number; className?: string }) {
   const n = Math.ceil((affection / CONFIG.AFFECTION_MAX) * 5);
   return (
-    <span className={`inline-flex gap-px ${className}`} role="img" aria-label={`親密度 ${affection} / ${CONFIG.AFFECTION_MAX}`}>
+    <span className={`inline-flex gap-px ${className}`} role="img" aria-label={`好感度 ${affection} / ${CONFIG.AFFECTION_MAX}`}>
       {Array.from({ length: 5 }, (_, i) => (
         <span key={i} className={i < n ? 'text-[#ff6f8a]' : 'text-[#d5d8e0]'} aria-hidden="true">
           ♥
@@ -339,25 +375,36 @@ export function Hearts({ affection, className = '' }: { affection: number; class
   );
 }
 
+/** 好感度の気分（ハートの横に出す一言） */
+export function moodLabel(affection: number) {
+  const t = tierOf(affection);
+  return t === 'high' ? 'なかよし' : t === 'mid' ? 'ふつう' : 'さみしい…';
+}
+
 function LvGauge({ chara }: { chara: Chara }) {
+  const need = Rules.expToNext(chara.lv);
   return (
     <>
-      <p className="flex items-center gap-1.5 text-xs font-bold text-sub">
+      <p className="flex items-center gap-2 text-xs font-bold text-ink2">
         <span>
-          {Rules.charaName(chara)} Lv.{chara.lv}　次のLvまで{' '}
-          <span className="tabular">
-            {chara.exp} / {CONFIG.EXP_PER_LV}
-          </span>
+          {Rules.charaName(chara)} Lv.{chara.lv}
         </span>
-        <Hearts affection={chara.affection} className="text-[length:calc(11px*var(--fs))]" />
+        <span className="tabular text-sub">
+          次まで {Math.min(chara.exp, need)} / {need}
+        </span>
       </p>
       <div className="h-2 w-[220px] overflow-hidden rounded bg-gauge-bg">
         <motion.div
           className="h-full rounded bg-gauge"
-          animate={{ width: `${(chara.exp / CONFIG.EXP_PER_LV) * 100}%` }}
+          animate={{ width: `${Math.min(1, chara.exp / need) * 100}%` }}
           transition={{ type: 'spring', stiffness: 120, damping: 20 }}
         />
       </div>
+      <p className="flex items-center gap-1.5 text-xs font-bold text-ink2">
+        好感度
+        <Hearts affection={chara.affection} className="text-[length:calc(15px*var(--fs))] leading-none" />
+        <span className={tierOf(chara.affection) === 'low' ? 'text-ng' : 'text-sub'}>{moodLabel(chara.affection)}</span>
+      </p>
     </>
   );
 }
@@ -366,7 +413,7 @@ function EggGauge({ chara }: { chara: Chara }) {
   const left = CONFIG.EGG_DAYS - chara.eggDays;
   return (
     <>
-      <p className="text-xs font-bold text-sub">
+      <p className="text-xs font-bold text-ink2">
         生まれるまで あと{left}日　今日 {chara.eggDays + 1} / {CONFIG.EGG_DAYS} 日目
       </p>
       <div className="flex gap-1">
@@ -400,7 +447,7 @@ function BigButton({
       onClick={onClick}
       className={`flex h-[56px] items-center justify-center gap-2.5 rounded-[20px] border px-[18px] transition-transform active:scale-[0.97] ${
         locked
-          ? 'border-line/70 bg-white/55 text-mute'
+          ? 'border-line/70 bg-white/70 text-mute'
           : 'border-line bg-card text-ink shadow-[0_2px_8px_rgb(31_41_69/0.14)]'
       }`}
     >
@@ -417,49 +464,114 @@ function BigButton({
   );
 }
 
+// ---------- その日はじめて開いたとき ----------
+
+function StreakBanner({ streak }: { streak: number }) {
+  return (
+    <motion.div
+      className="pointer-events-none absolute inset-0 z-40 grid place-items-center bg-[#1f2945]/25"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.3 }}
+      role="status"
+      aria-live="polite"
+    >
+      <motion.div
+        className="flex w-[270px] flex-col items-center rounded-[32px] border border-[#a9c8f2] bg-gradient-to-b from-[#fff7e6] to-[#e6f0ff] px-6 py-6 text-center text-[#1f2945] shadow-[var(--shadow-lift)]"
+        initial={{ scale: 0.7, y: 20 }}
+        animate={{ scale: 1, y: 0 }}
+        exit={{ scale: 0.9, opacity: 0 }}
+        transition={{ type: 'spring', stiffness: 320, damping: 18 }}
+      >
+        <InfinityMark className="w-[46px]" />
+        {streak > 0 ? (
+          <>
+            <p className="mt-2 text-sm font-bold text-[#4a5270]">きのうまでで</p>
+            <p className="font-black">
+              <CountUp to={streak} className="tabular text-[56px] leading-none" />
+              <span className="text-2xl">日連続！</span>
+            </p>
+            <p className="mt-2 text-xs font-bold text-[#4a5270]">今日もぜんぶ終わらせて のばそう</p>
+          </>
+        ) : (
+          <>
+            <p className="mt-3 text-[28px] leading-tight font-black">今日から<br />スタート！</p>
+            <p className="mt-2 text-xs font-bold text-[#4a5270]">やることを ぜんぶ終わらせると 1日目</p>
+          </>
+        )}
+      </motion.div>
+    </motion.div>
+  );
+}
+
+/** 0 から to まで数字が増えていく */
+function CountUp({ to, className = '' }: { to: number; className?: string }) {
+  const v = useMotionValue(0);
+  const text = useTransform(v, (x) => String(Math.round(x)));
+  useEffect(() => {
+    const c = animate(v, to, { duration: Math.min(1.2, 0.3 + to * 0.08), ease: 'easeOut' });
+    return () => c.stop();
+  }, [to, v]);
+  return <motion.span className={className}>{text}</motion.span>;
+}
+
 // ---------- 今日のやること（シート） ----------
 
 function TodaySheet({
   items,
   today,
   state,
-  top,
+  busy,
   onClose,
 }: {
   items: DayItem[];
   today: string;
   state: GameState;
-  top: number;
+  busy: boolean;
   onClose: () => void;
 }) {
   const [mode, setMode] = useState<'task' | 'routine'>('task');
   const [editing, setEditing] = useState<Task | null>(null);
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const drag = useDragControls();
+  const login = items.filter((i) => i.type === 'login');
   const tasks = items.filter((i) => i.type === 'task');
   const routines = items
     .filter((i) => i.type === 'routine')
     .sort((a, b) => timeKey(routineTime(state, a.id)).localeCompare(timeKey(routineTime(state, b.id))));
-  const list = (mode === 'task' ? tasks : routines).sort((a, b) => Number(a.status !== 'todo') - Number(b.status !== 'todo'));
+  // まだのものを上に。完了したものは下に移動する
+  const byStatus = (l: DayItem[]) => [...l].sort((a, b) => order(a.status) - order(b.status));
+  const list = mode === 'task' ? [...byStatus(tasks), ...login] : byStatus(routines);
+  const expired = mode === 'task' ? Rules.expiredTasks(state, today) : [];
   const left = (l: DayItem[]) => l.filter((i) => i.status === 'todo').length;
+
+  // 全部達成ボーナスまで あといくつ
+  const real = items.filter((i) => i.type !== 'login');
+  const notDone = items.filter((i) => i.status !== 'done').length;
+  const bonusGot = !!state.bonusGiven[today];
 
   return (
     <motion.section
       aria-label="今日のやること"
-      className="absolute inset-x-0 flex flex-col rounded-t-[38px] border-[0.5px] border-line bg-card shadow-[var(--shadow-float)]"
-      style={{ top, bottom: NAV }}
+      className="absolute inset-x-0 z-[4] flex flex-col rounded-t-[38px] border-[0.5px] border-line bg-card shadow-[var(--shadow-float)]"
+      style={{ top: '44%', bottom: NAV }}
       initial={{ y: '100%' }}
       animate={{ y: 0 }}
       exit={{ y: '100%' }}
       transition={{ type: 'spring', damping: 32, stiffness: 320 }}
+      drag="y"
+      dragControls={drag}
+      dragListener={false}
+      dragConstraints={{ top: 0, bottom: 0 }}
+      dragElastic={{ top: 0, bottom: 0.8 }}
+      onDragEnd={(_, info) => {
+        if (info.offset.y > 80 || info.velocity.y > 450) onClose();
+      }}
     >
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label="タスクをしまう"
-        className="mx-auto mt-2 mb-1 grid h-5 w-20 place-items-center"
-      >
-        <span className="h-[5px] w-10 rounded-[3px] bg-[#c7ccd9]" />
-      </button>
-      <div className="px-5 pb-3">
+      {/* つまみ（ここを下にスワイプ・押すと しまう） */}
+      <SheetHandle onClose={onClose} drag={drag} />
+      <div className="px-5 pb-2">
         <Segmented
           id="home-sheet"
           value={mode}
@@ -469,41 +581,93 @@ function TodaySheet({
             { value: 'routine', label: `ルーティン ${left(routines)}` },
           ]}
         />
+        {real.length > 0 && state.chara.hatched && (
+          <p
+            className={`mt-2 flex items-center justify-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
+              bonusGot ? 'bg-[#fff1c2] text-[#6b4a00]' : 'bg-bg text-ink2'
+            }`}
+          >
+            <BangBadge size={16} />
+            {bonusGot ? `全部達成ボーナス +${CONFIG.ALL_DONE_BONUS} BP ゲット！` : `あと ${notDone}つ 終わらせると ボーナス +${CONFIG.ALL_DONE_BONUS} BP`}
+          </p>
+        )}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6">
         {list.length ? (
           <ul className="space-y-2">
             <AnimatePresence initial={false}>
-              {list.map((i) => (
-                <motion.li key={`${i.type}-${i.id}`} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                  <ItemRow
-                    name={i.name}
-                    tag={i.tag}
-                    status={i.status}
-                    meta={i.type === 'routine' ? routineMeta(state, i.id) : taskMeta(state, i.id, today)}
-                    onStatus={(next, rect) => act((s) => Rules.setStatus(s, i, next), rect)}
-                    trailing={
-                      i.type === 'task' ? (
-                        <button
-                          type="button"
-                          aria-label={`「${i.name}」を編集`}
-                          onClick={() => setEditing(state.tasks.find((t) => t.id === i.id) ?? null)}
-                          className="-mr-1 grid size-8 shrink-0 place-items-center rounded-full text-sub hover:bg-bg"
-                        >
-                          <Icon name="more" className="size-5" />
-                        </button>
-                      ) : undefined
-                    }
-                  />
-                </motion.li>
-              ))}
+              {list.map((i) => {
+                const key = `${i.type}-${i.id}`;
+                const isDone = i.status === 'done';
+                return (
+                  <motion.li key={key} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="relative">
+                    <ItemRow
+                      name={i.name}
+                      tag={i.tag}
+                      status={i.status}
+                      busy={busy}
+                      locked={i.type === 'login'}
+                      meta={i.type === 'login' ? '毎日・開くと自動で完了' : i.type === 'routine' ? routineMeta(state, i.id) : taskMeta(state, i.id, today)}
+                      onStatus={(next, rect) => act((s) => Rules.setStatus(s, i, next), rect)}
+                      trailing={
+                        i.type === 'login' ? undefined : i.type === 'task' ? (
+                          <MoreButton label={`「${i.name}」を編集`} onClick={() => setEditing(state.tasks.find((t) => t.id === i.id) ?? null)} />
+                        ) : isDone ? (
+                          <MoreButton label={`「${i.name}」のメニュー`} active={menuFor === key} onClick={() => setMenuFor(menuFor === key ? null : key)} />
+                        ) : undefined
+                      }
+                    />
+                    <AnimatePresence>
+                      {menuFor === key && (
+                        <>
+                          <div className="fixed inset-0 z-10" onClick={() => setMenuFor(null)} />
+                          <Menu className="top-[calc(100%-10px)] right-2">
+                            <MenuItem
+                              icon="back"
+                              onClick={() => {
+                                setMenuFor(null);
+                                act((s) => Rules.setStatus(s, i, 'todo', undefined, true));
+                              }}
+                            >
+                              完了をとりけす（BPも返す）
+                            </MenuItem>
+                          </Menu>
+                        </>
+                      )}
+                    </AnimatePresence>
+                  </motion.li>
+                );
+              })}
             </AnimatePresence>
           </ul>
         ) : (
-          <p className="py-6 text-center text-sm text-sub">
-            {mode === 'task' ? '今日までのタスクはありません。タスクのタブから追加しよう' : '今日のルーティンはありません'}
-          </p>
+          <p className="py-6 text-center text-sm text-sub">{mode === 'task' ? '今日までのタスクはありません。タスクのタブから追加しよう' : '今日のルーティンはありません'}</p>
         )}
+
+        {/* 期限切れ（終わらせると BPはないけど 好感度が上がる） */}
+        {expired.length > 0 && (
+          <section className="mt-5">
+            <h3 className="mb-2 flex items-baseline gap-1.5 text-[length:calc(13px*var(--fs))] font-black text-ink2">
+              期限切れ <span className="text-xs font-bold text-mute">終わらせると 好感度 ♥+{CONFIG.AFFECTION_LATE}（BPはなし）</span>
+            </h3>
+            <ul className="space-y-2">
+              {expired.map((t) => (
+                <li key={t.id}>
+                  <ItemRow
+                    name={t.name}
+                    tag={t.tag}
+                    status="failed"
+                    late
+                    busy={busy}
+                    meta={`期限 ${formatDate(t.due ?? t.failedDate!)}`}
+                    onStatus={(next, rect) => act((s) => Rules.setStatus(s, { type: 'task', id: t.id }, next), rect)}
+                  />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        <p className="pt-3 text-center text-[length:calc(11px*var(--fs))] text-mute">右にスワイプで完了・左でできなかった</p>
       </div>
 
       <Sheet open={editing !== null} onClose={() => setEditing(null)} title="タスクを編集">
@@ -511,6 +675,34 @@ function TodaySheet({
       </Sheet>
     </motion.section>
   );
+}
+
+/** シートの上のつまみ。下にスワイプするとシートごと動いて しまう。押しても しまう */
+function SheetHandle({ onClose, drag }: { onClose: () => void; drag: DragControls }) {
+  return (
+    <div className="flex touch-none justify-center pt-1 pb-1.5" onPointerDown={(e) => drag.start(e)}>
+      <button type="button" onClick={onClose} aria-label="タスクをしまう" className="grid h-7 w-40 place-items-center">
+        <span className="h-[5px] w-10 rounded-[3px] bg-[#c7ccd9]" />
+      </button>
+    </div>
+  );
+}
+
+function MoreButton({ label, onClick, active }: { label: string; onClick: () => void; active?: boolean }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClick}
+      className={`-mr-1 grid size-8 shrink-0 place-items-center rounded-full text-sub ${active ? 'bg-bg' : 'hover:bg-bg'}`}
+    >
+      <Icon name="more" className="size-5" />
+    </button>
+  );
+}
+
+function order(s: string) {
+  return s === 'todo' ? 0 : s === 'failed' ? 1 : 2;
 }
 
 function routineTime(state: GameState, id: string) {
@@ -532,7 +724,7 @@ function taskMeta(state: GameState, id: string, today: string) {
 
 // ---------- 成長 ----------
 
-/** 次の姿まで、あといくつ EXP がいるか */
+/** 次の姿まで、あといくつ BP がいるか */
 function growth(chara: Chara) {
   const stages = CONFIG.STAGES;
   const cur = Rules.stageOf(chara);
@@ -540,12 +732,12 @@ function growth(chara: Chara) {
   const next = stages[idx + 1] ?? null;
   if (!next) return { cur, next: null, have: 0, need: 0 };
   const from = Math.max(cur.minLv, 1);
-  const need = (next.minLv - from) * CONFIG.EXP_PER_LV;
-  const have = Math.min(need, (chara.lv - from) * CONFIG.EXP_PER_LV + chara.exp);
+  const need = Rules.expTotal(next.minLv) - Rules.expTotal(from);
+  const have = Math.min(need, Rules.expTotal(chara.lv) - Rules.expTotal(from) + chara.exp);
   return { cur, next, have, need };
 }
 
-function GrowPanel({ chara, bp, top }: { chara: Chara; bp: number; top: number }) {
+function GrowPanel({ chara, bp, busy, top }: { chara: Chara; bp: number; busy: boolean; top: number }) {
   const g = growth(chara);
   const curIdx = CONFIG.STAGES.findIndex((x) => x.id === g.cur.id);
   return (
@@ -567,10 +759,10 @@ function GrowPanel({ chara, bp, top }: { chara: Chara; bp: number; top: number }
         </span>
       </div>
 
-      {/* 卵 → ベビー → おとな → ？？？ */}
+      {/* 卵 → 幼体 → 成体 → 完全体 → 最終形態（いまの姿まで チェックがつく） */}
       <ol className="-mx-2 mt-4 flex items-start">
         {CONFIG.STAGES.map((x, i) => {
-          const passed = i < curIdx;
+          const reached = i <= curIdx;
           const now = i === curIdx;
           const label = i > curIdx && i === CONFIG.STAGES.length - 1 ? '？？？' : x.name;
           return (
@@ -583,10 +775,10 @@ function GrowPanel({ chara, bp, top }: { chara: Chara; bp: number; top: number }
               )}
               <span
                 className={`grid size-[34px] place-items-center rounded-full ${
-                  passed ? 'bg-blue-strong text-white' : now ? 'border-4 border-blue-strong bg-card' : 'border-2 border-[#bbbbbd]'
+                  reached ? `bg-blue-strong text-white ${now ? 'ring-4 ring-blue-light' : ''}` : 'border-2 border-[#bbbbbd]'
                 }`}
               >
-                {passed && <Icon name="check" className="size-4" strokeWidth={2.2} />}
+                {reached && <Icon name="check" className="size-4" strokeWidth={2.2} />}
               </span>
               <span className={`text-xs font-bold whitespace-nowrap ${now ? 'text-blue-strong' : 'text-sub'}`}>{label}</span>
             </li>
@@ -609,71 +801,47 @@ function GrowPanel({ chara, bp, top }: { chara: Chara; bp: number; top: number }
         />
       </div>
 
-      <HoldToFeed />
+      <FeedButtons chara={chara} bp={bp} busy={busy} />
     </motion.section>
   );
 }
 
-/** 長押しでBPを使う青いボタン（キーボードの Enter・スペースは1回押しでOK） */
-const HOLD_MS = 550;
-
-function HoldToFeed() {
-  const progress = useMotionValue(0);
-  const width = useTransform(progress, (v) => `${v * 100}%`);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [hint, setHint] = useState(false);
-  const ref = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current);
-  }, []);
-
-  const fire = () => {
-    const rect = ref.current?.getBoundingClientRect() ?? null;
-    act((s) => Rules.feed(s, CONFIG.FEED_AMOUNT), rect);
+/**
+ * BPをあげるボタン（12/11 決定: 「1Lv分」と「ぜんぶ」から選ぶ）
+ * キャラが食べている間（リアクション中）は押せない。押しすぎてLvが上がりすぎるのを防ぐ
+ */
+function FeedButtons({ chara, bp, busy }: { chara: Chara; bp: number; busy: boolean }) {
+  const oneLv = Math.max(1, Rules.expToNext(chara.lv) - chara.exp);
+  const give = (amount: number, el: HTMLElement) => {
+    if (stage.busy() || amount <= 0) return;
+    act((s) => Rules.feed(s, amount), el.getBoundingClientRect());
   };
-
-  const start = () => {
-    setHint(false);
-    animate(progress, 1, { duration: HOLD_MS / 1000, ease: 'linear' });
-    timer.current = setTimeout(() => {
-      timer.current = null;
-      fire();
-      animate(progress, 0, { duration: 0.25 });
-    }, HOLD_MS);
-  };
-  const stop = () => {
-    if (!timer.current) return; // もう出した・押していない
-    clearTimeout(timer.current);
-    timer.current = null;
-    setHint(true);
-    animate(progress, 0, { duration: 0.2 });
-  };
-
+  const disabled = busy || bp <= 0;
   return (
     <>
-      <button
-        ref={ref}
-        type="button"
-        onPointerDown={start}
-        onPointerUp={stop}
-        onPointerLeave={stop}
-        onPointerCancel={stop}
-        onContextMenu={(e) => e.preventDefault()}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            fire();
-          }
-        }}
-        className="relative mt-3.5 flex h-[50px] w-full touch-none items-center justify-center gap-2 overflow-hidden rounded-[25px] bg-blue-strong text-base font-bold text-white shadow-[0_4px_5px_rgb(10_94_217/0.3)] select-none"
-      >
-        <motion.span className="absolute inset-y-0 left-0 bg-white/25" style={{ width }} aria-hidden="true" />
-        <BangBadge size={22} />
-        <span className="relative">{CONFIG.FEED_AMOUNT} を使って成長させる</span>
-      </button>
-      <p className={`mt-1.5 text-center text-xs font-bold ${hint ? 'text-blue-strong' : 'text-sub'}`} aria-live="polite">
-        {hint ? '長押ししてね（押したまま少し待つ）' : 'タスクを完了すると ！ がたまります'}
+      <div className="mt-3.5 flex gap-2">
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={(e) => give(Math.min(oneLv, bp), e.currentTarget)}
+          className="flex h-[52px] flex-[3] items-center justify-center gap-2 rounded-[26px] bg-blue-strong text-base font-bold text-white shadow-[0_4px_5px_rgb(10_94_217/0.3)] transition-transform select-none active:scale-[0.97] disabled:opacity-45 disabled:shadow-none"
+        >
+          <BangBadge size={22} />
+          <span>
+            1Lv分 あげる <span className="tabular text-sm opacity-90">（{Math.min(oneLv, bp)}）</span>
+          </span>
+        </button>
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={(e) => give(bp, e.currentTarget)}
+          className="flex h-[52px] flex-[2] items-center justify-center rounded-[26px] border-2 border-blue-strong bg-card text-sm font-bold text-blue-strong transition-transform select-none active:scale-[0.97] disabled:opacity-45"
+        >
+          ぜんぶ <span className="tabular ml-1">（{bp}）</span>
+        </button>
+      </div>
+      <p className="mt-1.5 text-center text-xs font-bold text-sub" aria-live="polite">
+        {busy ? 'もぐもぐ… 食べ終わるまで まってね' : bp <= 0 ? 'タスクを完了すると ！（BP）が たまります' : `次のLvまで あと ${oneLv} BP`}
       </p>
     </>
   );
@@ -710,38 +878,59 @@ async function playEvent(
   const e = q.event;
   const say = (t: string) => stage.setMessage(t);
   const P = persona(look); // 性格でセリフと動きが変わる
+  const low = tierOf(look.affection) === 'low'; // 好感度が低いと、反応がうすい
 
   switch (e.type) {
     case 'done':
+      buzz(30);
       if (!look.hatched) {
-        say(SERIFS.egg);
+        say(pick(SERIFS.egg));
         show(look, 'normal');
         await charaCtl.react('wobble');
         return 'normal';
       }
-      say(pick(P.done));
-      show(look, 'surprised');
-      await charaCtl.react(P.motion.done);
-      return 'surprised';
+      say(doneLine(look));
+      show(look, low ? 'normal' : 'surprised');
+      await charaCtl.react(low ? P.motion.low : P.motion.done);
+      return low ? 'normal' : 'surprised';
     case 'failed':
-      say(look.hatched ? P.failed : SERIFS.egg);
+      say(look.hatched ? pick(P.failed) : pick(SERIFS.egg));
       show(look, 'sad');
       await charaCtl.react(P.motion.failed);
       return 'sad';
+    case 'lateDone':
+      say(look.hatched ? pick(P.lateDone) : SERIFS.lateEgg);
+      show({ ...look, affection: e.affection }, 'normal');
+      if (look.hatched) charaCtl.mark('♥', 'heart');
+      await charaCtl.react(look.hatched ? 'hop' : 'wobble');
+      return 'normal';
     case 'allDone':
-      say(look.hatched ? P.allDone : '（卵が ぐらぐら ゆれている…！）');
+      buzz([40, 60, 40]);
+      say(look.hatched ? pick(P.allDone) : SERIFS.eggAllDone);
       show(look, 'surprised');
       await charaCtl.react(look.hatched ? P.motion.allDone : 'wobble');
       return 'surprised';
+    case 'login': {
+      // その日はじめて開いた → 「〇日連続！」
+      playSound('streak');
+      stage.setBanner({ streak: e.streak });
+      say(look.hatched ? P.streak(e.streak) : SERIFS.eggStreak(e.streak));
+      show(look, look.hatched ? 'surprised' : 'normal');
+      await wait(2600);
+      stage.setBanner(null);
+      await wait(250);
+      return look.hatched ? 'surprised' : 'normal';
+    }
     case 'fed':
-      say(P.fed);
+      say(pick(P.fed));
       show(look, 'normal');
       await fx.orbs(q.rect, 5);
       await charaCtl.react('munch');
       return 'normal';
     case 'levelUp': {
       const next = setLvKeepStage(look, e.lv);
-      next.exp = Math.min(look.exp, CONFIG.EXP_PER_LV - 1);
+      next.exp = Math.min(look.exp, Rules.expToNext(next.lv) - 1);
+      buzz([30, 40, 30]);
       say(P.levelUp(e.lv));
       show(next, 'surprised');
       charaCtl.mark(`Lv.${e.lv}`, 'lv');
@@ -749,10 +938,11 @@ async function playEvent(
       return 'surprised';
     }
     case 'evolve':
+      buzz([60, 80, 60, 80, 140]);
       say(P.evolve(e.stage));
       show({ ...look, lv: look.pendingLv ?? look.lv }, 'surprised');
-      charaCtl.confetti(14);
-      await charaCtl.react('pop');
+      charaCtl.confetti(18);
+      await charaCtl.react('evolve');
       return 'surprised';
     case 'cantFeedEgg':
       say(SERIFS.cantFeedEgg);
@@ -774,27 +964,29 @@ async function playEvent(
       show(look, 'normal');
       await charaCtl.react('wobble');
       await charaCtl.react('wobble');
+      buzz([60, 80, 140]);
       say(P.hatch);
-      show({ ...look, hatched: true, lv: 1, maxLv: 1, exp: 0 }, 'surprised');
+      show({ ...look, hatched: true, lv: 1, maxLv: 1, exp: 0, affection: CONFIG.AFFECTION_START }, 'surprised');
       charaCtl.mark('！');
       charaCtl.confetti(16);
-      await charaCtl.react('pop');
+      await charaCtl.react('hatch');
       return 'surprised';
     }
     case 'dayClear':
-      say(P.dayClear);
+      say(pick(P.dayClear));
       show({ ...look, affection: e.affection }, 'surprised');
+      charaCtl.mark('♥', 'heart');
       await charaCtl.react('jump');
       return 'surprised';
     case 'affectionDown': {
-      say(P.affectionDown(e.unfinished, e.affection));
+      say(P.affectionDown(Math.round((e.unfinished / e.total) * 100), e.affection, e.zeroStreak));
       show({ ...look, affection: e.affection }, 'sad');
-      charaCtl.mark('♥ ↓', 'down');
+      charaCtl.mark(`♥ −${e.drop}`, 'down');
       await charaCtl.react('droop');
       return 'sad';
     }
     case 'graduate': {
-      // 最終形態まで育った → なかまに入って、新しい卵がとどく
+      // 完全体まで育った → なかまに入って、新しい卵がとどく
       say(SERIFS.graduate(e.name));
       show({ ...look, lv: look.pendingLv ?? look.lv }, 'surprised');
       charaCtl.confetti(18);
@@ -814,13 +1006,13 @@ async function playEvent(
       // 「その他」から来るので、前の子は見せずに、新しい子が転がって入ってくる
       const now = getState().chara;
       show(now, now.hatched ? 'surprised' : 'normal');
-      say(now.hatched ? persona(now).hello : SERIFS.egg);
+      say(now.hatched ? persona(now).hello : pick(SERIFS.egg));
       await charaCtl.react('rollIn');
       return now.hatched ? 'surprised' : 'normal';
     }
     case 'eggBroken':
     case 'left': {
-      say(e.type === 'left' ? SERIFS.left(e.name) : SERIFS.eggBroken);
+      say(e.type === 'left' ? SERIFS.left(e.name, e.reason) : SERIFS.eggBroken);
       show(look, 'sad');
       await wait(900);
       await charaCtl.react('vanish');
@@ -835,8 +1027,9 @@ async function playEvent(
     }
     case 'talk':
       say(greeting(look));
-      show(look, look.hatched ? 'surprised' : 'normal');
-      await charaCtl.react(look.hatched ? P.motion.talk : 'wobble');
-      return look.hatched ? 'surprised' : 'normal';
+      show(look, look.hatched && !low ? 'surprised' : 'normal');
+      await charaCtl.react(look.hatched ? (low ? P.motion.low : P.motion.talk) : 'wobble');
+      return look.hatched && !low ? 'surprised' : 'normal';
   }
+  return 'normal';
 }

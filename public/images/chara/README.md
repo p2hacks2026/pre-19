@@ -10,7 +10,7 @@ public/images/chara/<種類>/<段階>-<表情>.png     … うまれたあと
 
 - 種類: `mochidora`（モチドラ）/ `cookie`（クッキー）/ `mokumoku`（モクモク）/ `mochikko`（もちっこ）/ `tsunokko`（ツノッコ）
   - 増やすときは `src/game/config.ts` の `CHARA_KINDS` にも足す
-- 段階: `baby`（幼体）/ `adult`（成体）/ `final`（最終形態）/ `complete`（完全体）
+- 段階: `baby`（幼体）/ `adult`（成体）/ `complete`（完全体・3段階目）/ `final`（最終形態・4段階目でいちばん豪華）
 - 表情: `normal`（ふつう）/ `surprised`（びっくり）/ `sad`（がっかり）
 
-Figmaには「完全体」と、表情「にこにこ」「おこる」もあるが、いまのアプリでは使っていない。
+Figmaには表情「にこにこ」「おこる」もあるが、いまのアプリでは使っていない。
