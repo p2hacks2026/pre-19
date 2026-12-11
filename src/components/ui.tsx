@@ -33,7 +33,7 @@ export function PageTitle({
     <div className="mb-4">
       {back && <BackLink label={back.label} onClick={back.onClick} />}
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-[26px] font-black tracking-wide">
+        <h1 className="text-[length:calc(26px*var(--fs))] font-black tracking-wide">
           {children}
           {sub && <span className="ml-2 text-base font-bold text-ink2">{sub}</span>}
         </h1>
@@ -57,7 +57,7 @@ export function TagChip({ tag, className = '' }: { tag: string; className?: stri
   const c = tagStyle(tag);
   return (
     <span
-      className={`inline-block shrink-0 rounded-full px-2 py-[2px] text-[11px] leading-[1.4] font-bold whitespace-nowrap ${className}`}
+      className={`inline-block shrink-0 rounded-full px-2 py-[2px] text-[length:calc(11px*var(--fs))] leading-[1.4] font-bold whitespace-nowrap ${className}`}
       style={{ background: c.bg, color: c.fg }}
     >
       {tag}
@@ -92,7 +92,7 @@ export function Choice<T extends string | number>({
           type="button"
           onClick={() => onChange(o)}
           aria-pressed={o === value}
-          className={`rounded-full px-4 py-2 text-[13px] font-bold transition-colors ${
+          className={`rounded-full px-4 py-2 text-[length:calc(13px*var(--fs))] font-bold transition-colors ${
             o === value ? 'bg-ink text-white' : 'bg-bg text-ink2 hover:bg-line2'
           }`}
         >
@@ -116,7 +116,7 @@ export function TagPicker({ value, onChange }: { value: string; onChange: (v: st
             type="button"
             onClick={() => onChange(t)}
             aria-pressed={on}
-            className="rounded-full px-4 py-2 text-[13px] font-bold transition-colors"
+            className="rounded-full px-4 py-2 text-[length:calc(13px*var(--fs))] font-bold transition-colors"
             style={on ? { background: c.fg, color: '#fff' } : { background: c.bg, color: c.fg }}
           >
             {t}
@@ -130,7 +130,7 @@ export function TagPicker({ value, onChange }: { value: string; onChange: (v: st
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="space-y-2">
-      <div className="text-[13px] font-bold text-ink2">{label}</div>
+      <div className="text-[length:calc(13px*var(--fs))] font-bold text-ink2">{label}</div>
       {children}
     </div>
   );
@@ -163,7 +163,7 @@ export function MainButton({
   tone?: 'lime' | 'blue' | 'white' | 'sub' | 'danger';
 }) {
   const tones = {
-    lime: 'rounded-full bg-lime text-ink shadow-[0_6px_16px_rgb(77_128_26/0.25)]',
+    lime: 'rounded-full bg-lime text-[#1f2430] shadow-[0_6px_16px_rgb(77_128_26/0.25)]',
     blue: 'rounded-full bg-blue-strong text-white shadow-[0_4px_10px_rgb(10_94_217/0.3)]',
     white: 'rounded-[20px] border border-line bg-card text-ink shadow-[var(--shadow-soft)]',
     sub: 'rounded-full bg-bg text-ink2',
@@ -188,7 +188,7 @@ export function Fab({ onClick, label }: { onClick: () => void; label: string }) 
       type="button"
       onClick={onClick}
       aria-label={label}
-      className="fixed right-[max(20px,calc(50%-195px))] bottom-[calc(env(safe-area-inset-bottom)+92px)] z-20 grid size-[60px] place-items-center rounded-full bg-lime text-ink shadow-[0_6px_16px_rgb(77_128_26/0.25)] transition-transform active:scale-95"
+      className="fixed right-[max(20px,calc(50%-195px))] bottom-[calc(env(safe-area-inset-bottom)+92px)] z-20 grid size-[60px] place-items-center rounded-full bg-lime text-[#1f2430] shadow-[0_6px_16px_rgb(77_128_26/0.25)] transition-transform active:scale-95"
     >
       <Icon name="plus" className="size-[26px]" strokeWidth={2.4} />
     </button>
@@ -218,7 +218,7 @@ export function Segmented<T extends string>({
             role="tab"
             aria-selected={on}
             onClick={() => onChange(o.value)}
-            className={`relative h-[34px] flex-1 rounded-[10px] text-[13px] font-bold transition-colors ${on ? 'text-ink' : 'text-sub'}`}
+            className={`relative h-[34px] flex-1 rounded-[10px] text-[length:calc(13px*var(--fs))] font-bold transition-colors ${on ? 'text-ink' : 'text-sub'}`}
           >
             {on && (
               <motion.span
@@ -296,7 +296,7 @@ export function Sheet({
             transition={{ type: 'spring', damping: 32, stiffness: 340 }}
           >
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-[22px] font-black">{title}</h2>
+              <h2 className="text-[length:calc(22px*var(--fs))] font-black">{title}</h2>
               <button
                 type="button"
                 onClick={onClose}
@@ -341,7 +341,7 @@ export function ListRow({
       {right ?? (onClick && <Icon name="next" className="size-4 text-mute" />)}
     </>
   );
-  const cls = 'flex w-full items-center gap-3 border-b border-line py-3.5 text-left text-[15px] last:border-b-0';
+  const cls = 'flex w-full items-center gap-3 border-b border-line py-3.5 text-left text-[length:calc(15px*var(--fs))] last:border-b-0';
   return onClick ? (
     <button type="button" onClick={onClick} className={`${cls} hover:bg-bg/60`}>
       {inner}
@@ -355,7 +355,7 @@ export function ListRow({
 export function TimeField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <div className="flex items-center justify-between rounded-2xl bg-bg px-4 py-3">
-      <label htmlFor="time-input" className="text-[15px] text-ink2">
+      <label htmlFor="time-input" className="text-[length:calc(15px*var(--fs))] text-ink2">
         時間（なくてもOK）
       </label>
       <span className="flex items-center gap-2">

@@ -104,12 +104,10 @@ export function Home() {
   if (!st.message) {
     if (view === 'grow' && look.hatched) {
       const g = growth(look);
-      if (g.next) {
-        title = 'はやく ！ がほしいな〜';
-        sub = `あと ${g.need - g.have} ！で ${g.next.name}になれるんだ！`;
-      } else {
-        title = 'もう いちばん大きくなったよ！';
-      }
+      // 性格でセリフが変わる
+      const P = persona(look);
+      if (g.next) [title, sub] = P.want(g.need - g.have, g.next.name);
+      else title = P.maxed;
     } else if (!look.hatched) {
       title = `きょうは ${look.eggDays + 1}日目！`;
       sub = '今日のタスクをぜんぶ終わらせよう';
@@ -133,12 +131,12 @@ export function Home() {
       className="relative overflow-hidden"
       style={{
         height: `max(100dvh, ${px(grow ? 700 : 620)}px)`,
-        background: 'linear-gradient(to bottom, #bcdcff, #fff0db 42%, #cdebc2 42%)',
       }}
     >
-      {/* 背景（朝の景色） */}
-      <img src={SCENE_SRC} alt="" aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 w-full select-none" draggable={false} />
-      <div className="absolute inset-x-0 bottom-0 bg-[#cdebc2]" style={{ top: px(840) }} />
+      {/* 背景（朝の景色）。ダークモードでは scene-dim で少し暗くなる */}
+      <div className="scene-dim absolute inset-0" style={{ background: 'linear-gradient(to bottom, #bcdcff, #fff0db 42%, #cdebc2 42%)' }} />
+      <img src={SCENE_SRC} alt="" aria-hidden="true" className="scene-dim pointer-events-none absolute inset-x-0 top-0 w-full select-none" draggable={false} />
+      <div className="scene-dim absolute inset-x-0 bottom-0 bg-[#cdebc2]" style={{ top: px(840) }} />
 
       <div className="absolute inset-x-0 top-[env(safe-area-inset-top)] bottom-0">
         {/* 左上: もどる（成長）／デモ用の「次の日へ」 */}
@@ -166,7 +164,7 @@ export function Home() {
         {/* 右上: BP と 連続日数 */}
         <Pill className="absolute" style={{ right: px(14), top: px(8) }} label={`びっくりポイント ${state.bp}`}>
           <BangBadge size={24} />
-          <span className="tabular text-[15px] font-bold">{state.bp}</span>
+          <span className="tabular text-[length:calc(15px*var(--fs))] font-bold">{state.bp}</span>
         </Pill>
         <AnimatePresence>
           {!grow && (
@@ -192,7 +190,7 @@ export function Home() {
               exit={{ opacity: 0 }}
               transition={{ type: 'spring', stiffness: 420, damping: 28 }}
               aria-live="polite"
-              className="max-w-[330px] rounded-3xl border-[0.5px] border-[#e3e5ed] bg-card px-4 py-2.5 text-center shadow-[var(--shadow-float)]"
+              className="max-w-[330px] rounded-3xl border-[0.5px] border-line bg-card px-4 py-2.5 text-center shadow-[var(--shadow-float)]"
             >
               <p className="text-sm font-bold text-ink">{title}</p>
               {sub && <p className="mt-0.5 text-xs text-sub">{sub}</p>}
@@ -306,7 +304,7 @@ function DateTime({ today, top }: { today: string; top: number }) {
       <p className="text-sm">
         {d.getMonth() + 1}月{d.getDate()}日 {WEEKDAYS[d.getDay()]}曜日
       </p>
-      <p className="tabular text-[36px] leading-[1.25]">
+      <p className="tabular text-[length:calc(36px*var(--fs))] leading-[1.25]">
         {now.getHours()}:{String(now.getMinutes()).padStart(2, '0')}
       </p>
     </motion.div>
@@ -317,7 +315,7 @@ function DateTime({ today, top }: { today: string; top: number }) {
 function Pill({ children, className = '', style, label }: { children: ReactNode; className?: string; style?: React.CSSProperties; label: string }) {
   return (
     <div
-      className={`flex h-[38px] items-center gap-2 rounded-[19px] border-[0.5px] border-[#e3e5ed] bg-card pr-3.5 pl-2 text-[#1c1c1e] shadow-[0_10px_15px_rgb(40_60_120/0.14)] ${className}`}
+      className={`flex h-[38px] items-center gap-2 rounded-[19px] border-[0.5px] border-line bg-card pr-3.5 pl-2 text-ink shadow-[0_10px_15px_rgb(40_60_120/0.14)] ${className}`}
       style={style}
       role="status"
       aria-label={label}
@@ -344,14 +342,14 @@ export function Hearts({ affection, className = '' }: { affection: number; class
 function LvGauge({ chara }: { chara: Chara }) {
   return (
     <>
-      <p className="flex items-center gap-1.5 text-xs font-bold text-[#5b6475]">
+      <p className="flex items-center gap-1.5 text-xs font-bold text-sub">
         <span>
           {Rules.charaName(chara)} Lv.{chara.lv}　次のLvまで{' '}
           <span className="tabular">
             {chara.exp} / {CONFIG.EXP_PER_LV}
           </span>
         </span>
-        <Hearts affection={chara.affection} className="text-[11px]" />
+        <Hearts affection={chara.affection} className="text-[length:calc(11px*var(--fs))]" />
       </p>
       <div className="h-2 w-[220px] overflow-hidden rounded bg-gauge-bg">
         <motion.div
@@ -368,7 +366,7 @@ function EggGauge({ chara }: { chara: Chara }) {
   const left = CONFIG.EGG_DAYS - chara.eggDays;
   return (
     <>
-      <p className="text-xs font-bold text-[#5b6475]">
+      <p className="text-xs font-bold text-sub">
         生まれるまで あと{left}日　今日 {chara.eggDays + 1} / {CONFIG.EGG_DAYS} 日目
       </p>
       <div className="flex gap-1">
@@ -409,12 +407,12 @@ function BigButton({
       <Icon name={icon} className="size-[30px]" strokeWidth={2.2} />
       <span className="text-lg font-bold">{children}</span>
       {locked && (
-        <span className="flex items-center gap-1 text-[11px] font-bold">
+        <span className="flex items-center gap-1 text-[length:calc(11px*var(--fs))] font-bold">
           <Icon name="lock" className="size-4" />
           生まれたら使える
         </span>
       )}
-      {!!badge && <span className="tabular rounded-[10px] bg-blue-strong px-2 py-[1px] text-[13px] font-bold text-white">{badge}</span>}
+      {!!badge && <span className="tabular rounded-[10px] bg-blue-strong px-2 py-[1px] text-[length:calc(13px*var(--fs))] font-bold text-white">{badge}</span>}
     </button>
   );
 }
@@ -446,7 +444,7 @@ function TodaySheet({
   return (
     <motion.section
       aria-label="今日のやること"
-      className="absolute inset-x-0 flex flex-col rounded-t-[38px] border-[0.5px] border-[#e3e5ed] bg-card shadow-[var(--shadow-float)]"
+      className="absolute inset-x-0 flex flex-col rounded-t-[38px] border-[0.5px] border-line bg-card shadow-[var(--shadow-float)]"
       style={{ top, bottom: NAV }}
       initial={{ y: '100%' }}
       animate={{ y: 0 }}
@@ -490,7 +488,7 @@ function TodaySheet({
                           type="button"
                           aria-label={`「${i.name}」を編集`}
                           onClick={() => setEditing(state.tasks.find((t) => t.id === i.id) ?? null)}
-                          className="-mr-1 grid size-8 shrink-0 place-items-center rounded-full text-[#6b6b72] hover:bg-bg"
+                          className="-mr-1 grid size-8 shrink-0 place-items-center rounded-full text-sub hover:bg-bg"
                         >
                           <Icon name="more" className="size-5" />
                         </button>
@@ -553,7 +551,7 @@ function GrowPanel({ chara, bp, top }: { chara: Chara; bp: number; top: number }
   return (
     <motion.section
       aria-label="成長"
-      className="absolute inset-x-0 rounded-t-[28px] border-[0.5px] border-[#e3e5ed] bg-card px-[31px] pt-6 pb-4 shadow-[0_10px_15px_rgb(40_60_120/0.14)]"
+      className="absolute inset-x-0 rounded-t-[28px] border-[0.5px] border-line bg-card px-[31px] pt-6 pb-4 shadow-[0_10px_15px_rgb(40_60_120/0.14)]"
       style={{ minHeight: `calc(100% - ${top}px - env(safe-area-inset-top) - 75px)`, bottom: NAV }}
       initial={{ y: '100%' }}
       animate={{ y: 0 }}
@@ -561,9 +559,9 @@ function GrowPanel({ chara, bp, top }: { chara: Chara; bp: number; top: number }
       transition={{ type: 'spring', damping: 32, stiffness: 320 }}
     >
       <div className="flex items-center gap-2.5">
-        <h2 className="text-lg font-bold text-[#1c1c1e]">成長</h2>
-        <span className="tabular rounded-xl bg-blue-light px-2.5 py-[3px] text-[13px] font-bold text-blue-strong">Lv.{chara.lv}</span>
-        <span className="ml-auto flex items-center gap-1.5 text-sm font-bold text-[#1c1c1e]">
+        <h2 className="text-lg font-bold text-ink">成長</h2>
+        <span className="tabular rounded-xl bg-blue-light px-2.5 py-[3px] text-[length:calc(13px*var(--fs))] font-bold text-blue-strong">Lv.{chara.lv}</span>
+        <span className="ml-auto flex items-center gap-1.5 text-sm font-bold text-ink">
           残りBP <BangBadge size={20} />
           <span className="tabular">{bp}</span>
         </span>
@@ -585,19 +583,19 @@ function GrowPanel({ chara, bp, top }: { chara: Chara; bp: number; top: number }
               )}
               <span
                 className={`grid size-[34px] place-items-center rounded-full ${
-                  passed ? 'bg-blue-strong text-white' : now ? 'border-4 border-blue-strong bg-white' : 'border-2 border-[#bbbbbd]'
+                  passed ? 'bg-blue-strong text-white' : now ? 'border-4 border-blue-strong bg-card' : 'border-2 border-[#bbbbbd]'
                 }`}
               >
                 {passed && <Icon name="check" className="size-4" strokeWidth={2.2} />}
               </span>
-              <span className={`text-xs font-bold whitespace-nowrap ${now ? 'text-blue-strong' : 'text-[#55555c]'}`}>{label}</span>
+              <span className={`text-xs font-bold whitespace-nowrap ${now ? 'text-blue-strong' : 'text-sub'}`}>{label}</span>
             </li>
           );
         })}
       </ol>
 
       <div className="mt-4 flex items-center justify-between text-sm font-bold">
-        <span className="text-[#1c1c1e]">次の姿まで</span>
+        <span className="text-ink">次の姿まで</span>
         <span className="tabular flex items-center gap-1.5 text-blue-strong">
           <BangBadge size={18} />
           {g.next ? `${g.have} / ${g.need}` : 'さいごの姿！'}
@@ -674,7 +672,7 @@ function HoldToFeed() {
         <BangBadge size={22} />
         <span className="relative">{CONFIG.FEED_AMOUNT} を使って成長させる</span>
       </button>
-      <p className={`mt-1.5 text-center text-xs font-bold ${hint ? 'text-blue-strong' : 'text-[#55555c]'}`} aria-live="polite">
+      <p className={`mt-1.5 text-center text-xs font-bold ${hint ? 'text-blue-strong' : 'text-sub'}`} aria-live="polite">
         {hint ? '長押ししてね（押したまま少し待つ）' : 'タスクを完了すると ！ がたまります'}
       </p>
     </>

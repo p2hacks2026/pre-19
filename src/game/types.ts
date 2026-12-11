@@ -63,7 +63,13 @@ export interface GameState {
   chara: Chara;
   history: PastChara[]; // これまで育てたキャラ（いなくなったキャラ・割れた卵）
   party: Chara[]; // なかま（いま育てていないキャラ）。モンスター変更で入れかえられる
-  settings: { sound: boolean; userName?: string };
+  settings: {
+    sound: boolean;
+    userName?: string;
+    theme?: 'light' | 'dark' | 'auto'; // 見た目（auto = 端末の設定に合わせる）
+    accent?: string; // アクセントの色（theme.ts の ACCENTS の id。'chara' = 育てている子の色）
+    fontSize?: 'm' | 'l' | 'xl'; // 文字の大きさ
+  };
 }
 
 /** その日のやること1つ（ルーティンかタスク） */

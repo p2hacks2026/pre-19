@@ -47,7 +47,7 @@ export function Tasks() {
   return (
     <div className="px-5 pt-[calc(env(safe-area-inset-top)+20px)]">
       <div className="mb-3 flex items-center justify-between">
-        <h1 className="text-[26px] font-black">
+        <h1 className="text-[length:calc(26px*var(--fs))] font-black">
           タスク <span className="text-sm font-bold text-mute">のこり{left}件</span>
         </h1>
         <div className="relative">
@@ -93,7 +93,7 @@ export function Tasks() {
             onClick={() => setTag(t)}
             aria-pressed={tag === t}
             className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors ${
-              tag === t ? 'bg-blue text-white' : 'bg-card text-ink2 hover:bg-bg'
+              tag === t ? 'bg-blue-strong text-white' : 'bg-card text-ink2 hover:bg-bg'
             }`}
           >
             {t}
@@ -106,7 +106,7 @@ export function Tasks() {
           {groups.map((g) => (
             <section key={g.key} className="space-y-2">
               <h2 className="flex items-baseline gap-1.5 pt-1">
-                <span className={`text-[13px] font-black ${g.late ? 'text-ng' : 'text-ink2'}`}>{g.label}</span>
+                <span className={`text-[length:calc(13px*var(--fs))] font-black ${g.late ? 'text-ng' : 'text-ink2'}`}>{g.label}</span>
                 <span className="text-xs text-mute">{g.key === 'today' ? `のこり${g.left}件` : `${g.tasks.length}件`}</span>
               </h2>
               <motion.ul layout className="space-y-2">
@@ -132,7 +132,7 @@ export function Tasks() {
                             onClick={() => setMenuFor(menuFor === t.id ? null : t.id)}
                             aria-label={`「${t.name}」のメニュー`}
                             aria-expanded={menuFor === t.id}
-                            className={`-mr-1 grid size-8 shrink-0 place-items-center rounded-full text-[#6b6b72] ${menuFor === t.id ? 'bg-bg' : 'hover:bg-bg'}`}
+                            className={`-mr-1 grid size-8 shrink-0 place-items-center rounded-full text-sub ${menuFor === t.id ? 'bg-bg' : 'hover:bg-bg'}`}
                           >
                             <Icon name="more" className="size-5" />
                           </button>
@@ -152,7 +152,7 @@ export function Tasks() {
                               >
                                 編集する
                               </MenuItem>
-                              <div className="mx-3.5 h-px bg-[#e2e2e3]" />
+                              <div className="mx-3.5 h-px bg-line" />
                               <MenuItem
                                 icon="trash"
                                 danger
@@ -173,7 +173,7 @@ export function Tasks() {
               </motion.ul>
             </section>
           ))}
-          <p className="pt-2 text-center text-[11px] text-mute">右にスワイプで完了・左でできなかった</p>
+          <p className="pt-2 text-center text-[length:calc(11px*var(--fs))] text-mute">右にスワイプで完了・左でできなかった</p>
         </div>
       ) : (
         <Empty>{show === '終わった' ? '終わったタスクはまだありません' : 'やることはありません。右下の ＋ から追加しよう'}</Empty>
@@ -195,7 +195,7 @@ function Menu({ children, className = '' }: { children: React.ReactNode; classNa
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, scale: 0.97 }}
       transition={{ duration: 0.12 }}
-      className={`absolute z-20 mt-1 flex min-w-[168px] flex-col gap-0.5 rounded-[20px] border-[0.5px] border-[#e3e5ed] bg-card p-1.5 shadow-[var(--shadow-lift)] ${className}`}
+      className={`absolute z-20 mt-1 flex min-w-[168px] flex-col gap-0.5 rounded-[20px] border-[0.5px] border-line bg-card p-1.5 shadow-[var(--shadow-lift)] ${className}`}
       role="menu"
     >
       {children}
@@ -221,8 +221,8 @@ function MenuItem({
       type="button"
       role="menuitem"
       onClick={onClick}
-      className={`flex h-11 items-center gap-2.5 rounded-[14px] px-3.5 text-left text-[15px] font-bold whitespace-nowrap hover:bg-[#f3f3f4] ${
-        danger ? 'text-ng' : active ? 'bg-[#f3f3f4] text-blue' : 'text-[#1c1c1e]'
+      className={`flex h-11 items-center gap-2.5 rounded-[14px] px-3.5 text-left text-[length:calc(15px*var(--fs))] font-bold whitespace-nowrap hover:bg-bg ${
+        danger ? 'text-ng' : active ? 'bg-bg text-blue' : 'text-ink'
       }`}
     >
       {icon && <Icon name={icon} className="size-5" />}

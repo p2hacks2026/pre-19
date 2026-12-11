@@ -78,7 +78,7 @@ export function ItemRow({
           animate(x, 0, { type: 'spring', stiffness: 500, damping: 35 });
         }}
         className={`relative flex min-h-[63px] touch-pan-y items-center gap-3 rounded-[32px] border border-line px-4 py-3 shadow-[0_2px_4px_rgb(31_41_69/0.1)] ${
-          failed ? 'bg-[#f7f8fa]' : 'bg-card'
+          failed ? 'bg-bg' : 'bg-card'
         }`}
       >
         {onStatus ? (
@@ -95,11 +95,11 @@ export function ItemRow({
           <CheckCircle status={status} />
         )}
         <div className="min-w-0 flex-1">
-          <div className={`truncate text-[15px] font-bold ${done || failed ? 'text-mute line-through' : 'text-ink'}`}>{name}</div>
+          <div className={`truncate text-[length:calc(15px*var(--fs))] font-bold ${done || failed ? 'text-mute line-through' : 'text-ink'}`}>{name}</div>
           <div className="mt-1 flex items-center gap-2 overflow-hidden">
             <TagChip tag={tag} />
             {meta && (
-              <span className="flex min-w-0 items-center gap-[3px] text-[11px] text-[#8a90a0]">
+              <span className="flex min-w-0 items-center gap-[3px] text-[length:calc(11px*var(--fs))] text-mute">
                 <Icon name="clock" className="size-3" />
                 <span className="truncate">{meta}</span>
               </span>
@@ -127,7 +127,7 @@ export function CheckCircle({ status }: { status: Status }) {
   }
   if (status === 'failed') {
     return (
-      <span className="grid size-[26px] place-items-center rounded-full bg-[#f3d5d6] text-ng">
+      <span className="grid size-[26px] place-items-center rounded-full bg-coral-light text-ng">
         <Icon name="x" className="size-3.5" strokeWidth={2.4} />
       </span>
     );

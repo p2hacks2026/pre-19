@@ -52,7 +52,7 @@ export function CalendarTab() {
           <span className="grid size-[52px] shrink-0 place-items-center rounded-full border border-[#d6e4f7] bg-white/80">
             <InfinityMark className="w-[30px]" />
           </span>
-          <p className="text-[26px] font-black text-ink">
+          <p className="text-[length:calc(26px*var(--fs))] font-black text-ink">
             {state.streak > 0 ? (
               <>
                 <span className="tabular">{state.streak}</span>日連続！
@@ -61,7 +61,7 @@ export function CalendarTab() {
               <span className="text-xl">今日からスタート！</span>
             )}
           </p>
-          {state.bestStreak > 0 && <span className="ml-auto text-right text-[11px] font-bold text-ink2">さいこう<br /><span className="tabular">{state.bestStreak}</span>日</span>}
+          {state.bestStreak > 0 && <span className="ml-auto text-right text-[length:calc(11px*var(--fs))] font-bold text-ink2">さいこう<br /><span className="tabular">{state.bestStreak}</span>日</span>}
         </div>
 
         {/* 月のカレンダー */}
@@ -80,7 +80,7 @@ export function CalendarTab() {
             </div>
           </div>
 
-          <div className="grid grid-cols-7 pb-1 text-center text-[11px] font-bold text-mute">
+          <div className="grid grid-cols-7 pb-1 text-center text-[length:calc(11px*var(--fs))] font-bold text-mute">
             {WEEKDAYS.map((w) => (
               <div key={w}>{w}</div>
             ))}
@@ -114,7 +114,7 @@ export function CalendarTab() {
                         />
                       )}
                       <span
-                        className={`tabular relative mx-auto grid size-8 place-items-center rounded-full text-[13px] font-bold transition-colors ${
+                        className={`tabular relative mx-auto grid size-8 place-items-center rounded-full text-[length:calc(13px*var(--fs))] font-bold transition-colors ${
                           isPicked
                             ? 'bg-ok text-white'
                             : isToday
@@ -135,7 +135,7 @@ export function CalendarTab() {
               </div>
             ))}
           </div>
-          <p className="mt-2 flex items-center gap-3 text-[11px] text-mute">
+          <p className="mt-2 flex items-center gap-3 text-[length:calc(11px*var(--fs))] text-mute">
             <span className="flex items-center gap-1">
               <span className="h-2.5 w-5 rounded-full bg-streak" />
               全部できた日
@@ -231,7 +231,7 @@ function DayDetail({ state, date, today }: { state: GameState; date: string; tod
   return (
     <section className="mt-3 mb-2 rounded-[28px] border border-line bg-card px-4 py-3.5 shadow-[0_2px_8px_rgb(31_41_69/0.08)]">
       <div className="flex items-baseline justify-between">
-        <h2 className="text-[15px] font-black">
+        <h2 className="text-[length:calc(15px*var(--fs))] font-black">
           {d.getMonth() + 1}月{d.getDate()}日（{WEEKDAYS[d.getDay()]}）
         </h2>
         <span className="text-xs font-bold">{summary}</span>
@@ -239,7 +239,7 @@ function DayDetail({ state, date, today }: { state: GameState; date: string; tod
       {rows.length ? (
         <ul className="mt-2 space-y-1.5">
           {shown.map((r) => (
-            <li key={r.key} className="flex items-center gap-2 text-[13px]">
+            <li key={r.key} className="flex items-center gap-2 text-[length:calc(13px*var(--fs))]">
               <span className="origin-left scale-[0.65]">
                 <CheckCircle status={r.status} />
               </span>
@@ -249,7 +249,7 @@ function DayDetail({ state, date, today }: { state: GameState; date: string; tod
           ))}
         </ul>
       ) : (
-        <p className="mt-2 text-[13px] text-mute">{date < today ? '記録はありません' : 'やることはまだありません'}</p>
+        <p className="mt-2 text-[length:calc(13px*var(--fs))] text-mute">{date < today ? '記録はありません' : 'やることはまだありません'}</p>
       )}
       {rows.length > 3 && (
         <button type="button" onClick={() => setAll(!all)} className="mt-1.5 text-xs font-bold text-blue">

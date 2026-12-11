@@ -3,21 +3,24 @@
 //   プロフィール … 名前とパートナーのキャラ、Lv・BP・連続日数、タグごとの達成数、キャラの情報、
 //                  なかま（モンスター変更: 最終形態まで育てたキャラと入れかえられる）
 //   歴代の達成タスク … これまでに完了したものを月ごとに新しい順。タグで絞りこめる
-//   設定（右上の歯車）… 名前、発表・開発用のボタン
+//   設定（右上の歯車）… 名前、キャラの性格と驚き方、見た目（ダーク・色・文字の大きさ）、データの書き出し・読み込み、発表用のボタン
 // =============================================================
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { CharaArt } from '../chara/CharaArt';
 import { persona } from '../chara/serifs';
+import { stage } from '../chara/stage';
 import { CheckCircle } from '../components/ItemRow';
 import { BangBadge, Icon, InfinityMark } from '../components/icons';
-import { resetOnboarding } from '../components/Onboarding';
-import { Card, inputClass, ListRow, MainButton, PageTitle, TagChip } from '../components/ui';
+import { markOnboarded, resetOnboarding } from '../components/Onboarding';
+import { accentOf, ACCENTS } from '../components/theme';
+import { Card, inputClass, ListRow, MainButton, PageTitle, Segmented, TagChip } from '../components/ui';
 import { CONFIG, tagStyle } from '../game/config';
 import { daysBetween, formatDate, parseDate } from '../game/date';
 import * as Rules from '../game/rules';
+import { saveState } from '../game/storage';
 import type { GameState } from '../game/types';
-import { act, nextDay, resetAll, useGame } from '../store';
+import { act, getState, nextDay, resetAll, useGame } from '../store';
 import { Hearts } from './Home';
 
 type View = 'profile' | 'history' | 'settings';
@@ -78,7 +81,7 @@ function Profile({ openHistory, openSettings, goHome }: { openHistory: () => voi
         <CharaArt chara={chara} className="mx-auto mt-2 w-[130px]" />
       </div>
 
-      <div className="-mx-5 mt-3 flex items-center justify-center gap-7 border-t border-line py-3.5 text-[15px] font-bold">
+      <div className="-mx-5 mt-3 flex items-center justify-center gap-7 border-t border-line py-3.5 text-[length:calc(15px*var(--fs))] font-bold">
         <span className="flex items-center gap-1.5">
           <Icon name="star" className="size-[18px] text-gold" />
           <span className="tabular">{chara.hatched ? `Lv.${chara.lv}` : '卵'}</span>
@@ -95,12 +98,12 @@ function Profile({ openHistory, openSettings, goHome }: { openHistory: () => voi
 
       <Card>
         <div className="flex items-center justify-between">
-          <h2 className="text-[15px] font-black">歴代の達成タスク</h2>
+          <h2 className="text-[length:calc(15px*var(--fs))] font-black">歴代の達成タスク</h2>
           <button type="button" onClick={openHistory} className="text-xs font-bold text-blue">
             すべて見る ›
           </button>
         </div>
-        <p className="mt-1 text-[22px] font-black">
+        <p className="mt-1 text-[length:calc(22px*var(--fs))] font-black">
           これまでに <span className="tabular">{state.totalDone}</span>件
         </p>
         {byTag.length > 0 && (
@@ -119,8 +122,8 @@ function Profile({ openHistory, openSettings, goHome }: { openHistory: () => voi
       </Card>
 
       <Card className="mt-3">
-        <h2 className="mb-1 text-[15px] font-black">キャラの情報</h2>
-        <dl className="text-[13px]">
+        <h2 className="mb-1 text-[length:calc(15px*var(--fs))] font-black">キャラの情報</h2>
+        <dl className="text-[length:calc(13px*var(--fs))]">
           <Info label="種類" value={chara.hatched ? kind.name : '？？？（まだ卵）'} />
           <Info label="姿" value={Rules.stageOf(chara).name} />
           <Info label={chara.hatched ? '誕生日' : '卵がとどいた日'} value={formatDate(chara.born)} />
@@ -154,7 +157,7 @@ function Profile({ openHistory, openSettings, goHome }: { openHistory: () => voi
 
       {state.history.length > 0 && (
         <Card className="mt-3">
-          <h2 className="mb-2 text-[15px] font-black">これまで育てたキャラ</h2>
+          <h2 className="mb-2 text-[length:calc(15px*var(--fs))] font-black">これまで育てたキャラ</h2>
           <ul className="space-y-2">
             {[...state.history].reverse().map((c, i) => (
               <li key={i} className="flex items-center gap-3 text-sm">
@@ -179,7 +182,7 @@ function Party({ goHome }: { goHome: () => void }) {
   const state = useGame();
   return (
     <Card className="mt-3">
-      <h2 className="text-[15px] font-black">なかま・モンスター変更</h2>
+      <h2 className="text-[length:calc(15px*var(--fs))] font-black">なかま・モンスター変更</h2>
       {state.party.length === 0 ? (
         <p className="mt-1 text-xs text-sub">
           最終形態まで育てると、なかまに入って 新しい卵がもらえるよ。
@@ -271,7 +274,7 @@ function History({ back }: { back: () => void }) {
       {[...months.entries()].map(([k, xs]) => (
         <section key={k} className="mb-4">
           <h2 className="mb-1 flex items-baseline gap-1.5 border-b border-line pb-1.5">
-            <span className="text-[15px] font-black">{Number(k.slice(5))}月</span>
+            <span className="text-[length:calc(15px*var(--fs))] font-black">{Number(k.slice(5))}月</span>
             <span className="text-xs text-mute">{xs.length}件</span>
           </h2>
           <ul>
@@ -309,7 +312,7 @@ function Settings({ back, goHome, restart }: { back: () => void; goHome: () => v
     <div className={wrap}>
       <PageTitle back={{ label: 'その他', onClick: back }}>設定</PageTitle>
 
-      <h2 className="mb-1 text-[13px] font-bold text-ink2">プロフィール</h2>
+      <h2 className="mb-1 text-[length:calc(13px*var(--fs))] font-bold text-ink2">プロフィール</h2>
       <div className="mb-5 space-y-2">
         <NameField
           label="あなたの名前"
@@ -338,7 +341,11 @@ function Settings({ back, goHome, restart }: { back: () => void; goHome: () => v
         />
       </div>
 
-      <h2 className="text-[13px] font-bold text-ink2">発表・デモ用</h2>
+      <CharaSettings goHome={goHome} />
+      <LookSettings />
+      <DataSettings />
+
+      <h2 className="text-[length:calc(13px*var(--fs))] font-bold text-ink2">発表・デモ用</h2>
       <div className="mb-2">
         <ListRow
           sub={`アプリの中の日付: ${formatDate(Rules.today(state))}（${state.dayOffset}日進めている）`}
@@ -372,6 +379,171 @@ function Settings({ back, goHome, restart }: { back: () => void; goHome: () => v
         </span>
       </MainButton>
     </div>
+  );
+}
+
+/** キャラの性格。「驚き方を見てみる」でホームに行って、その性格のリアクションをする */
+function CharaSettings({ goHome }: { goHome: () => void }) {
+  const state = useGame();
+  const chara = state.chara;
+  const p = persona(chara);
+  return (
+    <>
+      <h2 className="mb-1 text-[length:calc(13px*var(--fs))] font-bold text-ink2">キャラ</h2>
+      <Card className="mb-5 !p-3.5">
+        {chara.hatched ? (
+          <>
+            <p className="text-sm">
+              <span className="text-sub">性格：</span>
+              <span className="font-black">{chara.personality}</span>
+            </p>
+            <p className="mt-0.5 text-xs text-sub">{p.about}</p>
+            <p className="mt-2 rounded-xl bg-bg px-3 py-2 text-sm">「{p.done[0]}」</p>
+            <MainButton
+              tone="blue"
+              className="mt-3 w-full !py-2.5 text-sm"
+              onClick={() => {
+                stage.enqueue([{ type: 'done', bp: 0 }], structuredClone(getState().chara), null);
+                goHome();
+              }}
+            >
+              驚き方を見てみる
+            </MainButton>
+          </>
+        ) : (
+          <p className="text-sm text-sub">性格は、うまれてからのお楽しみ。同じキャラでも、性格でセリフと驚き方が変わるよ。</p>
+        )}
+      </Card>
+    </>
+  );
+}
+
+/** 見た目: ライト／ダーク、アクセントの色、文字の大きさ */
+function LookSettings() {
+  const state = useGame();
+  const set = (fn: (st: GameState['settings']) => void) => act((s) => fn(s.settings));
+  const accentId = state.settings.accent ?? 'blue';
+  const charaAccent = accentOf({ ...state, settings: { ...state.settings, accent: 'chara' } });
+  const choices = [...ACCENTS.map((a) => ({ id: a.id, name: a.name, color: a.strong })), { id: 'chara', name: 'キャラの色', color: charaAccent.strong }];
+
+  return (
+    <>
+      <h2 className="mb-1 text-[length:calc(13px*var(--fs))] font-bold text-ink2">見た目</h2>
+      <Card className="mb-5 space-y-4 !p-3.5">
+        <div className="space-y-1.5">
+          <p className="text-xs font-bold text-sub">画面の明るさ</p>
+          <Segmented
+            id="theme"
+            value={state.settings.theme ?? 'light'}
+            onChange={(v) => set((st) => (st.theme = v))}
+            options={[
+              { value: 'light', label: 'ライト' },
+              { value: 'dark', label: 'ダーク' },
+              { value: 'auto', label: '端末に合わせる' },
+            ]}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <p className="text-xs font-bold text-sub">アクセントの色（ボタン・リンク）</p>
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="アクセントの色">
+            {choices.map((c) => {
+              const on = c.id === accentId;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => set((st) => (st.accent = c.id))}
+                  className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-bold transition-colors ${
+                    on ? 'border-ink bg-bg text-ink' : 'border-line text-ink2'
+                  }`}
+                >
+                  <span className="size-4 rounded-full" style={{ background: c.color }} aria-hidden="true" />
+                  {c.name}
+                </button>
+              );
+            })}
+          </div>
+          {accentId === 'chara' && <p className="text-[length:calc(11px*var(--fs))] text-mute">育てている子の色になるよ（卵のうちは あお）</p>}
+        </div>
+        <div className="space-y-1.5">
+          <p className="text-xs font-bold text-sub">文字の大きさ</p>
+          <Segmented
+            id="font-size"
+            value={state.settings.fontSize ?? 'm'}
+            onChange={(v) => set((st) => (st.fontSize = v))}
+            options={[
+              { value: 'm', label: 'ふつう' },
+              { value: 'l', label: '大きめ' },
+              { value: 'xl', label: 'とても大きい' },
+            ]}
+          />
+        </div>
+      </Card>
+    </>
+  );
+}
+
+/** データの書き出し・読み込み（データはこのブラウザにしか残らないので、ファイルで保存しておける） */
+function DataSettings() {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [msg, setMsg] = useState('');
+
+  const exportData = () => {
+    const state = getState();
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `bikkuri-backup-${Rules.today(state)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setMsg('ファイルに書き出しました');
+  };
+
+  const importData = async (file: File) => {
+    try {
+      const data = JSON.parse(await file.text());
+      if (!data || typeof data.chara !== 'object' || !Array.isArray(data.tasks) || !Array.isArray(data.routines)) throw new Error('形がちがう');
+      if (!confirm('いまのデータを、このファイルの中身に置きかえます。よろしいですか？')) return;
+      saveState(data);
+      markOnboarded();
+      location.reload();
+    } catch {
+      setMsg('読み込めませんでした。このアプリで書き出したファイルをえらんでね');
+    }
+  };
+
+  return (
+    <>
+      <h2 className="text-[length:calc(13px*var(--fs))] font-bold text-ink2">データ</h2>
+      <p className="mb-1 text-xs text-sub">データはこのブラウザにだけ保存されています。機種変更のときや、念のために書き出しておけます。</p>
+      <div className="mb-5">
+        <ListRow sub="タスク・ルーティン・キャラ・記録をファイルに保存" onClick={exportData}>
+          データを書き出す
+        </ListRow>
+        <ListRow sub="書き出したファイルから元にもどす" onClick={() => fileRef.current?.click()}>
+          データを読み込む
+        </ListRow>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="application/json,.json"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = '';
+            if (f) void importData(f);
+          }}
+        />
+        {msg && (
+          <p className="mt-1 text-xs font-bold text-blue" role="status">
+            {msg}
+          </p>
+        )}
+      </div>
+    </>
   );
 }
 

@@ -67,7 +67,7 @@ function Routines() {
 
   return (
     <>
-      <h1 className="mb-3 text-[22px] font-black">
+      <h1 className="mb-3 text-[length:calc(22px*var(--fs))] font-black">
         {WEEKDAYS[wd]}曜日 <span className="text-base font-bold text-ink2">・{list.length}件</span>
       </h1>
 
@@ -86,8 +86,8 @@ function Routines() {
                 on ? 'border-blue-strong bg-blue-strong text-white shadow-[0_4px_10px_rgb(10_94_217/0.3)]' : 'border-line bg-card text-ink shadow-[0_2px_6px_rgb(31_41_69/0.08)]'
               }`}
             >
-              <span className="text-[17px] font-black">{WEEKDAYS[d]}</span>
-              <span className={`tabular text-[11px] font-bold ${on ? 'text-white/90' : 'text-ink2'}`}>{routinesOn(state, d).length}件</span>
+              <span className="text-[length:calc(17px*var(--fs))] font-black">{WEEKDAYS[d]}</span>
+              <span className={`tabular text-[length:calc(11px*var(--fs))] font-bold ${on ? 'text-white/90' : 'text-ink2'}`}>{routinesOn(state, d).length}件</span>
             </button>
           );
         })}
@@ -98,7 +98,7 @@ function Routines() {
           <Icon name="routine" className="size-4 text-blue" />
           毎週
         </span>
-        <button type="button" onClick={() => setCopyOpen(!copyOpen)} aria-expanded={copyOpen} className="flex items-center gap-1 text-[13px] font-bold text-blue">
+        <button type="button" onClick={() => setCopyOpen(!copyOpen)} aria-expanded={copyOpen} className="flex items-center gap-1 text-[length:calc(13px*var(--fs))] font-bold text-blue">
           <Icon name="copy" className="size-4" />
           他の曜日からコピー
         </button>
@@ -110,7 +110,7 @@ function Routines() {
                 initial={{ opacity: 0, y: -4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
-                className="absolute top-full right-0 z-20 mt-2 w-[240px] rounded-[20px] border-[0.5px] border-[#e3e5ed] bg-card p-3 shadow-[var(--shadow-lift)]"
+                className="absolute top-full right-0 z-20 mt-2 w-[240px] rounded-[20px] border-[0.5px] border-line bg-card p-3 shadow-[var(--shadow-lift)]"
               >
                 <p className="mb-2 text-xs font-bold text-sub">どの曜日のルーティンを{WEEKDAYS[wd]}曜にも入れる？</p>
                 <div className="flex flex-wrap gap-1.5">
@@ -149,12 +149,12 @@ function Routines() {
                 <button
                   type="button"
                   onClick={() => setEditing(r)}
-                  className="flex h-[54px] w-full items-center gap-3 rounded-full border border-line bg-card px-5 text-left shadow-[0_2px_4px_rgb(31_41_69/0.08)] transition-colors hover:bg-[#fafbfd]"
+                  className="flex h-[54px] w-full items-center gap-3 rounded-full border border-line bg-card px-5 text-left shadow-[0_2px_4px_rgb(31_41_69/0.08)] transition-colors hover:bg-bg"
                 >
-                  <span className="tabular w-[46px] shrink-0 text-[15px] font-black text-blue-strong">{r.time ?? '—'}</span>
+                  <span className="tabular w-[46px] shrink-0 text-[length:calc(15px*var(--fs))] font-black text-blue-strong">{r.time ?? '—'}</span>
                   <span className="min-w-0 flex-1">
                     <span className={`block truncate text-base leading-tight ${st ? 'text-mute line-through' : 'text-ink'}`}>{r.name}</span>
-                    <span className="block text-[11px] leading-tight font-bold text-mute">{repeatLabel(r.days)}</span>
+                    <span className="block text-[length:calc(11px*var(--fs))] leading-tight font-bold text-mute">{repeatLabel(r.days)}</span>
                   </span>
                   <TagChip tag={r.tag} />
                   {st === 'done' && <Icon name="check" className="size-4 text-ok" strokeWidth={2.4} />}
@@ -179,7 +179,7 @@ function Routines() {
         <Icon name="plus" className="size-5" strokeWidth={2.6} />
         {WEEKDAYS[wd]}曜にルーティンを追加
       </MainButton>
-      <p className="mt-3 text-center text-[11px] text-mute">終わったかどうかは、ホームの「タスク」→「ルーティン」で記録</p>
+      <p className="mt-3 text-center text-[length:calc(11px*var(--fs))] text-mute">終わったかどうかは、ホームの「タスク」→「ルーティン」で記録</p>
 
       <Sheet open={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'ルーティンを追加' : 'ルーティンを編集'}>
         {editing !== null && <RoutineForm routine={editing === 'new' ? null : editing} wd={wd} onDone={() => setEditing(null)} />}

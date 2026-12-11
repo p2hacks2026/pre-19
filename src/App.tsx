@@ -10,7 +10,8 @@ import { useEffect, useState } from 'react';
 import { FxLayer } from './chara/fx';
 import { Icon, type IconName } from './components/icons';
 import { isOnboarded, markOnboarded, Onboarding } from './components/Onboarding';
-import { checkDate } from './store';
+import { useTheme } from './components/theme';
+import { checkDate, useGame } from './store';
 import { CalendarTab } from './tabs/CalendarTab';
 import { Home } from './tabs/Home';
 import { Other } from './tabs/Other';
@@ -30,6 +31,7 @@ const TABS: { id: TabId; label: string; icon: IconName }[] = [
 export function App() {
   const [tab, setTab] = useState<TabId>('home');
   const [onboarded, setOnboarded] = useState(isOnboarded);
+  useTheme(useGame()); // 設定の見た目（ダークモード・色・文字の大きさ）
 
   // 開いたとき・アプリに戻ってきたとき、日付が変わっていたら判定する
   useEffect(() => {
@@ -96,7 +98,7 @@ export function App() {
               type="button"
               onClick={() => setTab(t.id)}
               aria-current={active ? 'page' : undefined}
-              className={`relative flex h-14 w-[72px] flex-col items-center justify-center gap-[3px] text-[10px] transition-colors ${
+              className={`relative flex h-14 w-[72px] flex-col items-center justify-center gap-[3px] text-[length:calc(10px*var(--fs))] transition-colors ${
                 active ? 'font-bold text-blue' : 'text-ink2'
               }`}
             >

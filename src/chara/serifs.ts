@@ -43,6 +43,9 @@ export interface Persona {
   greet: [morning: string, day: string, night: string];
   deadline: (name: string, days: number) => string;
   hello: string; // モンスター変更で出てきたとき
+  /** 成長画面のふきだし（上の行・下の行）。need = あといくつ、next = 次の姿の名前 */
+  want: (need: number, next: string) => [string, string];
+  maxed: string; // いちばん大きくなったとき
   /** 動き。done = タスク完了、allDone = 全部終わった、talk = タップされた */
   motion: { done: ReactionName; allDone: ReactionName; talk: ReactionName; failed: ReactionName };
 }
@@ -66,6 +69,8 @@ export const PERSONAS: Record<string, Persona> = {
     greet: ['おはよ！ 今日はなにで驚かせてくれるの？', 'おかえり！ 今日もいっしょに がんばろ！', 'ふぁ… まだ起きてたの？ 寝る前に あと1こ、どう？'],
     deadline: (name, d) => `「${name}」、${days(d)}だよ！`,
     hello: 'やっほー！ また いっしょだね！',
+    want: (n, next) => ['はやく ！ がほしいな〜', `あと ${n} ！で ${next}になれるんだ！`],
+    maxed: 'もう いちばん大きくなったよ！',
     motion: { done: 'jump', allDone: 'party', talk: 'hop', failed: 'droop' },
   },
   おっとり: {
@@ -84,6 +89,8 @@ export const PERSONAS: Record<string, Persona> = {
     greet: ['ふぁ〜… おはよぉ〜…', 'おかえり〜 ゆっくりしていってねぇ〜', 'もう夜だねぇ〜… ねむねむ…'],
     deadline: (name, d) => `「${name}」… ${days(d)}だった気がする〜`,
     hello: 'ひさしぶり〜… また よろしくねぇ〜',
+    want: (n, next) => ['！ … ほしいなぁ〜…', `あと ${n} ！で ${next}だって〜 のんびりいこ〜`],
+    maxed: 'いちばん大きくなっちゃったねぇ〜',
     motion: { done: 'sway', allDone: 'jump', talk: 'sway', failed: 'tilt' },
   },
   ツンデレ: {
@@ -102,6 +109,8 @@ export const PERSONAS: Record<string, Persona> = {
     greet: ['おはよ。…べつに待ってたわけじゃないから', 'おかえり。…おそいじゃん', 'まだ起きてるの？ …はやく寝なさいよ'],
     deadline: (name, d) => `「${name}」、${days(d)}でしょ。わすれてないよね？`,
     hello: 'な、なによ… またえらんでくれたの？ …ありがと',
+    want: (n, next) => ['べ、別に ！ がほしいわけじゃ…', `…あと ${n} ！で ${next}。はやくしてよね`],
+    maxed: 'これ以上 大きくならないわよ。…ありがと',
     motion: { done: 'pui', allDone: 'flip', talk: 'pui', failed: 'shake' },
   },
   こわがり: {
@@ -120,6 +129,8 @@ export const PERSONAS: Record<string, Persona> = {
     greet: ['お、おはよう… きょうも いっしょにいてね…', 'お、おかえり…！ まってた…', 'よ、夜は こわいよぉ… はやく寝よ…？'],
     deadline: (name, d) => `ひぃっ！「${name}」、${days(d)}だよ…！`,
     hello: 'ま、また会えた…！ よかったぁ…',
+    want: (n, next) => ['！ …もらえたら うれしいな…', `あと ${n} ！で ${next}に…！ ちょっと こわいけど…`],
+    maxed: 'こ、こんなに大きくなれた…！',
     motion: { done: 'jolt', allDone: 'flip', talk: 'jolt', failed: 'droop' },
   },
 };

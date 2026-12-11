@@ -94,20 +94,20 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           {step === 1 && (
             <div className="flex flex-1 flex-col px-6 pt-[calc(env(safe-area-inset-top)+28px)] pb-[calc(env(safe-area-inset-bottom)+24px)]">
               <p className="text-right text-xs font-bold text-mute">2 / 3</p>
-              <h1 className="mt-2 mb-5 text-[24px] font-black">{CONFIG.EGG_DAYS}日つづけたら うまれる！</h1>
+              <h1 className="mt-2 mb-5 text-[length:calc(24px*var(--fs))] font-black">{CONFIG.EGG_DAYS}日つづけたら うまれる！</h1>
               <ol className="space-y-2.5">
                 {['卵がとどく', 'ひびが入る', 'もうすぐ…！'].map((t, i) => (
                   <li key={t} className="flex items-center gap-3 rounded-[20px] border border-line bg-card px-4 py-3 shadow-[0_2px_6px_rgb(31_41_69/0.08)]">
                     <CharaArt chara={{ ...egg, hatched: false, eggDays: i }} className="w-11 shrink-0" />
                     <span>
-                      <span className="block text-[11px] font-bold text-blue">{i + 1}日目</span>
+                      <span className="block text-[length:calc(11px*var(--fs))] font-bold text-blue">{i + 1}日目</span>
                       <span className="block font-black">{t}</span>
-                      <span className="block text-[11px] text-mute">その日のタスクをぜんぶ完了</span>
+                      <span className="block text-[length:calc(11px*var(--fs))] text-mute">その日のタスクをぜんぶ完了</span>
                     </span>
                   </li>
                 ))}
               </ol>
-              <div className="mt-4 rounded-[20px] bg-[#fff4e0] px-4 py-3 text-[13px]">
+              <div className="mt-4 rounded-[20px] bg-orange-light px-4 py-3 text-[length:calc(13px*var(--fs))]">
                 <p className="font-black text-[#b26a00]">卵のあいだにサボると…？</p>
                 <p className="mt-1 text-ink2">
                   卵が割れて、新しい卵からやり直し。
@@ -145,7 +145,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
             <SceneStep
               art={
                 <div className="relative">
-                  <span className="absolute -top-10 left-[110px] rounded-full bg-white px-3 py-1 text-xs font-bold whitespace-nowrap shadow-[var(--shadow-float)]">
+                  <span className="absolute -top-10 left-[110px] rounded-full bg-card px-3 py-1 text-xs font-bold whitespace-nowrap shadow-[var(--shadow-float)]">
                     コトコト…
                   </span>
                   <div className="origin-bottom animate-[egg-rock_2.4s_ease-in-out_infinite]">
@@ -168,7 +168,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                   {Array.from({ length: CONFIG.EGG_DAYS }, (_, i) => (
                     <span
                       key={i}
-                      className={`rounded-full px-3 py-1 text-[11px] font-bold ${i === 0 ? 'bg-blue-strong text-white' : 'bg-bg text-mute'}`}
+                      className={`rounded-full px-3 py-1 text-[length:calc(11px*var(--fs))] font-bold ${i === 0 ? 'bg-blue-strong text-white' : 'bg-bg text-mute'}`}
                     >
                       {i + 1}日目{i === 0 ? '・今日' : ''}
                     </span>
@@ -212,8 +212,8 @@ function SceneStep({
         <div className="absolute inset-x-0 bottom-[14%] flex justify-center">{art}</div>
       </div>
       <div className="relative -mt-8 rounded-t-[32px] bg-card px-6 pt-7 pb-[calc(env(safe-area-inset-bottom)+24px)] text-center">
-        <h1 className="text-[22px] font-black">{title}</h1>
-        <p className="mt-2 text-[13px] leading-relaxed text-sub">{text}</p>
+        <h1 className="text-[length:calc(22px*var(--fs))] font-black">{title}</h1>
+        <p className="mt-2 text-[length:calc(13px*var(--fs))] leading-relaxed text-sub">{text}</p>
         {chips && <div className="mt-4">{chips}</div>}
         <Dots step={step} className="mt-5" />
         <MainButton tone="blue" className="mt-4 w-full" onClick={onNext} disabled={disabled}>

@@ -19,7 +19,7 @@
   --color-line2: #e3e7f0; /* 切り替えの下地 */
   --color-blue: #2f5bd8; /* 選んでいるもの・リンク */
   --color-blue-strong: #0a5ed9; /* 青いボタン */
-  --color-blue-light: #e8f2ff;
+  --color-blue-light: color-mix(in srgb, var(--color-blue-strong) 11%, var(--color-card)); /* アクセント色のうすい版 */
   --color-sky: #3a4aa8; /* ホームの日付と時刻 */
   --color-lime: #cdee8e; /* 追加・保存のボタン */
   --color-lime-dark: #3d5c12;
@@ -44,11 +44,53 @@
   --color-lavender-light: #eee6ff;
   --color-sun: #ffd66e;
 
+  /* 文字の大きさ（設定で 1 / 1.12 / 1.25 倍。--fs は下の :root） */
+  --text-xs: calc(0.75rem * var(--fs));
+  --text-sm: calc(0.875rem * var(--fs));
+  --text-base: calc(1rem * var(--fs));
+  --text-lg: calc(1.125rem * var(--fs));
+  --text-xl: calc(1.25rem * var(--fs));
+  --text-2xl: calc(1.5rem * var(--fs));
+  --text-3xl: calc(1.875rem * var(--fs));
+
   --font-sans: 'Noto Sans JP', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif;
 
   --shadow-soft: 0 2px 8px rgb(31 41 69 / 0.14);
   --shadow-float: 0 10px 30px rgb(40 60 120 / 0.14);
   --shadow-lift: 0 12px 32px rgb(40 60 120 / 0.22);
+}
+
+/* =============================================================
+   設定の「見た目」（src/components/theme.ts が html に付ける）
+   ============================================================= */
+:root {
+  --fs: 1; /* 文字の大きさ */
+}
+
+/* ダークモード。色の名前はそのままで、中身だけ暗くする。ホームの景色は少し暗くして夜っぽく */
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --color-page: #0d111b;
+  --color-bg: #222a3b;
+  --color-card: #171d2b;
+  --color-ink: #eef1f7;
+  --color-ink2: #c9cfdb;
+  --color-sub: #a7afbf;
+  --color-mute: #7f889b;
+  --color-line: #2e3648;
+  --color-line2: #283043;
+  --color-gauge-bg: #2e3648;
+  --color-ok-light: #173322;
+  --color-main-light: #173322;
+  --color-coral-light: #3a1d20;
+  --color-orange-light: #3a2a14;
+  --color-lavender-light: #2a2347;
+  --shadow-soft: 0 2px 8px rgb(0 0 0 / 0.45);
+  --shadow-float: 0 10px 30px rgb(0 0 0 / 0.45);
+  --shadow-lift: 0 12px 32px rgb(0 0 0 / 0.55);
+}
+html[data-theme='dark'] .scene-dim {
+  filter: brightness(0.86) saturate(0.92);
 }
 
 html,
