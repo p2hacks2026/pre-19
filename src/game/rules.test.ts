@@ -89,11 +89,55 @@ describe('成長（BP → Lv → 姿）', () => {
     expect(R.stageOf(s.chara).id).toBe('adult');
   });
 
-  it('段階は 卵 → 幼体 → 成体 → 最終形態', () => {
-    expect(CONFIG.STAGES.map((x) => x.name)).toEqual(['卵', '幼体', '成体', '最終形態']);
+  it('段階は 卵 → 幼体 → 成体 → 最終形態 → 完全体', () => {
+    expect(CONFIG.STAGES.map((x) => x.name)).toEqual(['卵', '幼体', '成体', '最終形態', '完全体']);
     const final = CONFIG.STAGES[3].minLv;
     expect(R.stageOf({ hatched: true, lv: final }).id).toBe('final');
+    expect(R.stageOf({ hatched: true, lv: CONFIG.STAGES[4].minLv }).id).toBe('complete');
     expect(R.stageOf({ hatched: false, lv: 0 }).id).toBe('egg');
+  });
+});
+
+describe('卒業とモンスター変更', () => {
+  const finalLv = CONFIG.STAGES.find((x) => x.id === 'final')!.minLv;
+  const completeLv = CONFIG.STAGES.find((x) => x.id === 'complete')!.minLv;
+
+  function nearFinal() {
+    const s = fresh();
+    Object.assign(s.chara, { kind: 'cookie', hatched: true, lv: finalLv - 1, maxLv: finalLv - 1, exp: 90 });
+    s.bp = 100;
+    return s;
+  }
+
+  it('最終形態まで育てると、なかまに入って新しい卵がとどく（ちがう種類）', () => {
+    const s = nearFinal();
+    const ev = R.feed(s, 30);
+    expect(ev.map((e) => e.type)).toEqual(['fed', 'levelUp', 'evolve', 'graduate']);
+    expect(s.party).toHaveLength(1);
+    expect(s.party[0].kind).toBe('cookie');
+    expect(s.party[0].graduated).toBe(true);
+    expect(s.chara.hatched).toBe(false);
+    expect(s.chara.kind).not.toBe('cookie');
+  });
+
+  it('なかまの子に入れかえられる。卵もなかまに残る。育てつづけると完全体', () => {
+    const s = nearFinal();
+    R.feed(s, 30);
+    const egg = s.chara;
+    R.switchChara(s, 0);
+    expect(s.chara.kind).toBe('cookie');
+    expect(s.party[0]).toBe(egg);
+    // 卒業ずみの子は、もう一度卒業しない
+    s.bp = (completeLv - s.chara.lv) * CONFIG.EXP_PER_LV;
+    const ev = R.feed(s, s.bp);
+    expect(ev.map((e) => e.type)).not.toContain('graduate');
+    expect(R.stageOf(s.chara).id).toBe('complete');
+    expect(s.party).toHaveLength(1);
+  });
+
+  it('性格は卵ごとにランダム', () => {
+    const ps = new Set(Array.from({ length: 4 }, (_, i) => R.newEgg(DAY0, () => i / 4 + 0.01).personality));
+    expect(ps.size).toBe(CONFIG.PERSONALITIES.length);
   });
 
   it('卵はエサを食べない。BPがないときもあげられない', () => {

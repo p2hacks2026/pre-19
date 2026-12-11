@@ -5,7 +5,7 @@
 // 仕様: Notion「アプリ仕様まとめ（キャラ育成Todo）」
 // =============================================================
 
-export type StageId = 'egg' | 'baby' | 'adult' | 'final';
+export type StageId = 'egg' | 'baby' | 'adult' | 'final' | 'complete';
 
 export interface Stage {
   id: StageId;
@@ -42,7 +42,12 @@ export const CONFIG = {
     { id: 'baby', name: '幼体', minLv: 1 },
     { id: 'adult', name: '成体', minLv: 6 },
     { id: 'final', name: '最終形態', minLv: 15 },
+    { id: 'complete', name: '完全体', minLv: 25 },
   ] as Stage[],
+
+  // 最終形態まで育てると「卒業」して、新しい卵がもらえる（12/11 決定）。
+  // 卒業したキャラは「なかま」に入り、モンスター変更でいつでも戻せる。戻して育てつづけると完全体になる
+  GRADUATE_STAGE: 'final' as StageId,
 
   // 親密度（12/11 決定: サボってもLvは下げず、親密度が下がる。0になると愛想をつかしていなくなる）（数字は仮）
   AFFECTION_MAX: 100,
@@ -65,8 +70,9 @@ export const CONFIG = {
     { id: 'tsunokko', egg: '紫の卵', name: 'ツノッコ', color: '#9C8CF0' },
   ] as CharaKind[],
 
-  // 性格（発表までは1〜2種類にしぼる予定）（仮）
-  PERSONALITIES: ['げんき'],
+  // 性格（12/11 決定: 同じキャラでも性格でセリフと驚き方が変わる）。卵ごとにランダム
+  // セリフと動きは src/chara/serifs.ts
+  PERSONALITIES: ['げんき', 'おっとり', 'ツンデレ', 'こわがり'],
 };
 
 // タグの色（Figma「画面案 v3実験」）。bg = 下地、fg = 文字

@@ -34,17 +34,24 @@ export function createInitialState(now = new Date()): GameState {
     totalDone: 0,
     chara: newEgg(today),
     history: [],
+    party: [],
     settings: { sound: true },
   };
 }
 
-/** 新しい卵。種類はランダム（ルーレットの演出で見せる） */
-export function newEgg(dateStr: DateStr, random = Math.random): Chara {
-  const kinds = CONFIG.CHARA_KINDS;
+/**
+ * 新しい卵。種類と性格はランダム（ルーレットの演出で見せる）
+ * avoid に入っている種類（もう持っているキャラ）は、ほかに残っていれば出さない
+ */
+export function newEgg(dateStr: DateStr, random = Math.random, avoid: string[] = []): Chara {
+  const all = CONFIG.CHARA_KINDS;
+  const fresh = all.filter((k) => !avoid.includes(k.id));
+  const kinds = fresh.length ? fresh : all;
+  const ps = CONFIG.PERSONALITIES;
   return {
     kind: kinds[Math.floor(random() * kinds.length)].id,
     name: '',
-    personality: CONFIG.PERSONALITIES[0],
+    personality: ps[Math.floor(random() * ps.length)],
     hatched: false,
     eggDays: 0,
     lv: 0,
@@ -226,7 +233,35 @@ export function feed(state: GameState, amount: number): GameEvent[] {
   }
   const stageAfter = stageOf(chara);
   if (stageAfter.id !== stageBefore) events.push({ type: 'evolve', stage: stageAfter });
+
+  // 最終形態まで育てたら卒業 → なかまに入って、新しい卵がとどく
+  const gradIdx = CONFIG.STAGES.findIndex((x) => x.id === CONFIG.GRADUATE_STAGE);
+  if (!chara.graduated && CONFIG.STAGES.indexOf(stageAfter) >= gradIdx) {
+    chara.graduated = true;
+    events.push({ type: 'graduate', name: charaName(chara) });
+    state.party.push(chara);
+    state.chara = newEgg(state.lastDate, Math.random, ownedKinds(state));
+  }
   return events;
+}
+
+// ---------- モンスター変更 ----------
+
+/** いま持っているキャラの種類（育てている子＋なかま） */
+export function ownedKinds(state: GameState): string[] {
+  return [state.chara, ...state.party].filter((c) => c.hatched).map((c) => c.kind);
+}
+
+/**
+ * なかまの index 番目のキャラと入れかえる。
+ * いま育てている子は なかまに入る（卵や育てとちゅうの子も、そのまま残る）
+ */
+export function switchChara(state: GameState, index: number): GameEvent[] {
+  const next = state.party[index];
+  if (!next) return [];
+  state.party[index] = state.chara;
+  state.chara = next;
+  return [{ type: 'switch' }];
 }
 
 // ---------- 1日の判定 ----------
@@ -294,7 +329,7 @@ export function closeDay(state: GameState, dateStr: DateStr): GameEvent[] {
   if (!chara.hatched) {
     // 卵の間にサボると割れる
     state.history.push({ ...chara, end: 'eggBroken', endDate: dateStr });
-    state.chara = newEgg(addDays(dateStr, 1));
+    state.chara = newEgg(addDays(dateStr, 1), Math.random, ownedKinds(state));
     events.push({ type: 'eggBroken', unfinished, date: dateStr });
     return events;
   }
@@ -308,7 +343,7 @@ export function closeDay(state: GameState, dateStr: DateStr): GameEvent[] {
     // 親密度が0になったら、愛想をつかしていなくなる → 新しい卵から
     state.history.push({ ...chara, end: 'left', endDate: dateStr });
     events.push({ type: 'left', name: charaName(chara), date: dateStr });
-    state.chara = newEgg(addDays(dateStr, 1));
+    state.chara = newEgg(addDays(dateStr, 1), Math.random, ownedKinds(state));
   }
   return events;
 }

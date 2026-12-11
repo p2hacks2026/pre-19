@@ -37,6 +37,7 @@ export interface Chara {
   exp: number;
   maxLv: number;
   affection: number; // 親密度（0になると愛想をつかしていなくなる）
+  graduated?: boolean; // 最終形態まで育てた（新しい卵をもらった）
   born: DateStr;
 }
 
@@ -61,6 +62,7 @@ export interface GameState {
   totalDone: number; // これまでに達成した数
   chara: Chara;
   history: PastChara[]; // これまで育てたキャラ（いなくなったキャラ・割れた卵）
+  party: Chara[]; // なかま（いま育てていないキャラ）。モンスター変更で入れかえられる
   settings: { sound: boolean; userName?: string };
 }
 
@@ -93,4 +95,6 @@ export type GameEvent =
   | { type: 'eggBroken'; unfinished: number; date: DateStr }
   | { type: 'affectionDown'; drop: number; unfinished: number; affection: number; date: DateStr }
   | { type: 'left'; name: string; date: DateStr }
+  | { type: 'graduate'; name: string }
+  | { type: 'switch' }
   | { type: 'talk' };

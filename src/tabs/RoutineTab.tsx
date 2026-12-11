@@ -6,13 +6,14 @@
 //   毎週くりかえすスケジュールを曜日ごとに組む。上の曜日を押すとその曜日の一覧（件数つき）
 //   行は時刻つき（早い順）。行を押すと編集。点線の枠か「〇曜にルーティンを追加」で追加
 //   「他の曜日からコピー」で、別の曜日の内容をこの曜日にも入れる
+//   くりかえし（12/11 決定）: 毎日／毎週（1つの曜日）／カスタム（毎週 火・金 のように選ぶ）
 //   達成の記録はホームの「タスク」シート（ルーティン）から
 // =============================================================
 
 import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
 import { Icon } from '../components/icons';
-import { Field, inputClass, MainButton, Sheet, TagChip, TagPicker, TimeField } from '../components/ui';
+import { Field, inputClass, MainButton, Segmented, Sheet, TagChip, TagPicker, TimeField } from '../components/ui';
 import { CONFIG } from '../game/config';
 import { timeKey, WEEKDAYS, weekdayOf } from '../game/date';
 import * as Rules from '../game/rules';
@@ -20,6 +21,25 @@ import type { GameState, Routine } from '../game/types';
 import { act, useGame } from '../store';
 
 const WEEK = [1, 2, 3, 4, 5, 6, 0]; // 月曜はじまり
+const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
+
+type Repeat = 'daily' | 'weekly' | 'custom';
+
+function repeatOf(days: number[]): Repeat {
+  if (days.length === 7) return 'daily';
+  if (days.length === 1) return 'weekly';
+  return 'custom';
+}
+
+/** 「毎日」「毎週 火曜」「毎週 火・金」 */
+export function repeatLabel(days: number[]): string {
+  if (days.length === 7) return '毎日';
+  const sorted = WEEK.filter((d) => days.includes(d));
+  if (sorted.join() === '1,2,3,4,5') return '平日';
+  if (sorted.join() === '6,0') return '週末';
+  if (sorted.length === 1) return `毎週 ${WEEKDAYS[sorted[0]]}曜`;
+  return `毎週 ${sorted.map((d) => WEEKDAYS[d]).join('・')}`;
+}
 
 export function RoutineTab() {
   return (
@@ -132,7 +152,10 @@ function Routines() {
                   className="flex h-[54px] w-full items-center gap-3 rounded-full border border-line bg-card px-5 text-left shadow-[0_2px_4px_rgb(31_41_69/0.08)] transition-colors hover:bg-[#fafbfd]"
                 >
                   <span className="tabular w-[46px] shrink-0 text-[15px] font-black text-blue-strong">{r.time ?? '—'}</span>
-                  <span className={`min-w-0 flex-1 truncate text-base ${st ? 'text-mute line-through' : 'text-ink'}`}>{r.name}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className={`block truncate text-base leading-tight ${st ? 'text-mute line-through' : 'text-ink'}`}>{r.name}</span>
+                    <span className="block text-[11px] leading-tight font-bold text-mute">{repeatLabel(r.days)}</span>
+                  </span>
                   <TagChip tag={r.tag} />
                   {st === 'done' && <Icon name="check" className="size-4 text-ok" strokeWidth={2.4} />}
                 </button>
@@ -168,10 +191,27 @@ function Routines() {
 function RoutineForm({ routine, wd, onDone }: { routine: Routine | null; wd: number; onDone: () => void }) {
   const [name, setName] = useState(routine?.name ?? '');
   const [days, setDays] = useState<number[]>(routine?.days ?? [wd]);
+  const [repeat, setRepeat] = useState<Repeat>(() => repeatOf(routine?.days ?? [wd]));
+  // カスタムに切りかえたときに戻せるように、前に選んでいた曜日をおぼえておく
+  const [lastPick, setLastPick] = useState<number[]>(routine && routine.days.length < 7 ? routine.days : [wd]);
+
+  const changeRepeat = (r: Repeat) => {
+    setRepeat(r);
+    if (r === 'daily') setDays(ALL_DAYS);
+    if (r === 'weekly') setDays([lastPick.includes(wd) ? wd : lastPick[0] ?? wd]);
+    if (r === 'custom') setDays(lastPick); // 選んでいた曜日から足したり減らしたりする
+  };
+  const pickDays = (next: number[]) => {
+    setDays(next);
+    setLastPick(next);
+  };
   const [tag, setTag] = useState(routine?.tag ?? CONFIG.TAGS[0]);
   const [time, setTime] = useState(routine?.time ?? '');
 
-  const toggle = (d: number) => setDays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d].sort()));
+  const toggle = (d: number) => {
+    if (repeat === 'weekly') return pickDays([d]);
+    pickDays(days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort());
+  };
 
   return (
     <form
@@ -201,32 +241,55 @@ function RoutineForm({ routine, wd, onDone }: { routine: Routine | null; wd: num
       <Field label="タグ（テンプレ）">
         <TagPicker value={tag} onChange={setTag} />
       </Field>
-      <Field label="くりかえす曜日">
-        <div className="flex justify-between gap-1">
-          {WEEK.map((d) => (
-            <button
-              key={d}
-              type="button"
-              onClick={() => toggle(d)}
-              aria-pressed={days.includes(d)}
-              className={`grid size-10 place-items-center rounded-full text-sm font-black transition-colors ${
-                days.includes(d) ? 'bg-ink text-white' : 'bg-bg text-ink2'
-              }`}
-            >
-              {WEEKDAYS[d]}
-            </button>
-          ))}
-        </div>
-        <div className="flex gap-2 text-xs">
-          <button type="button" className="rounded-full bg-bg px-3 py-1 font-bold text-ink2" onClick={() => setDays([0, 1, 2, 3, 4, 5, 6])}>
-            毎日
-          </button>
-          <button type="button" className="rounded-full bg-bg px-3 py-1 font-bold text-ink2" onClick={() => setDays([1, 2, 3, 4, 5])}>
-            平日
-          </button>
-        </div>
-        <TimeField value={time} onChange={setTime} />
+      <Field label="くりかえし">
+        <Segmented
+          id="routine-repeat"
+          value={repeat}
+          onChange={changeRepeat}
+          options={[
+            { value: 'daily', label: '毎日' },
+            { value: 'weekly', label: '毎週' },
+            { value: 'custom', label: 'カスタム' },
+          ]}
+        />
+        {repeat !== 'daily' && (
+          <>
+            <p className="text-xs text-sub">{repeat === 'weekly' ? '何曜日にやる？' : 'やる曜日を ぜんぶ えらんでね'}</p>
+            <div className="flex justify-between gap-1" role={repeat === 'weekly' ? 'radiogroup' : 'group'}>
+              {WEEK.map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => toggle(d)}
+                  role={repeat === 'weekly' ? 'radio' : undefined}
+                  aria-checked={repeat === 'weekly' ? days.includes(d) : undefined}
+                  aria-pressed={repeat === 'custom' ? days.includes(d) : undefined}
+                  aria-label={`${WEEKDAYS[d]}曜日`}
+                  className={`grid size-10 place-items-center rounded-full text-sm font-black transition-colors ${
+                    days.includes(d) ? 'bg-blue-strong text-white' : 'bg-bg text-ink2'
+                  }`}
+                >
+                  {WEEKDAYS[d]}
+                </button>
+              ))}
+            </div>
+            {repeat === 'custom' && (
+              <div className="flex gap-2 text-xs">
+                <button type="button" className="rounded-full bg-bg px-3 py-1 font-bold text-ink2" onClick={() => pickDays([1, 2, 3, 4, 5])}>
+                  平日
+                </button>
+                <button type="button" className="rounded-full bg-bg px-3 py-1 font-bold text-ink2" onClick={() => pickDays([0, 6])}>
+                  週末
+                </button>
+              </div>
+            )}
+          </>
+        )}
+        <p className="rounded-xl bg-blue-light px-3 py-2 text-sm font-bold text-blue-strong" aria-live="polite">
+          {days.length ? `${repeatLabel(days)} くりかえす` : '曜日をえらんでね'}
+        </p>
       </Field>
+      <TimeField value={time} onChange={setTime} />
       <MainButton type="submit" className="w-full" disabled={!name.trim() || !days.length}>
         {routine ? '保存する' : '追加する'}
       </MainButton>

@@ -21,7 +21,7 @@ import { CharaStage, charaCtl } from '../chara/CharaStage';
 import { roulette, RouletteOverlay } from '../chara/EggRoulette';
 import { fx } from '../chara/fx';
 import { wait } from '../chara/motionPref';
-import { greeting, SERIFS } from '../chara/serifs';
+import { greeting, persona, pick, SERIFS } from '../chara/serifs';
 import { stage, useStage, type Queued } from '../chara/stage';
 import { BangBadge, Icon, InfinityMark, SCENE_SRC } from '../components/icons';
 import { ItemRow } from '../components/ItemRow';
@@ -688,7 +688,7 @@ function reminder(state: GameState): string | null {
     .filter((t) => t.status === 'todo' && t.due && t.due >= today && daysBetween(today, t.due) <= 1)
     .sort((a, b) => a.due!.localeCompare(b.due!))[0];
   if (!near || !state.chara.hatched) return null;
-  return SERIFS.deadline(near.name, daysBetween(today, near.due!));
+  return persona(state.chara).deadline(near.name, daysBetween(today, near.due!));
 }
 
 /** Lvは変えるが、姿（段階）は変えない。段階が変わる分は次の evolve で */
@@ -711,25 +711,32 @@ async function playEvent(
 ): Promise<Face> {
   const e = q.event;
   const say = (t: string) => stage.setMessage(t);
+  const P = persona(look); // 性格でセリフと動きが変わる
 
   switch (e.type) {
     case 'done':
-      say(SERIFS.done[Math.floor(Math.random() * SERIFS.done.length)]);
+      if (!look.hatched) {
+        say(SERIFS.egg);
+        show(look, 'normal');
+        await charaCtl.react('wobble');
+        return 'normal';
+      }
+      say(pick(P.done));
       show(look, 'surprised');
-      await charaCtl.react('jump');
+      await charaCtl.react(P.motion.done);
       return 'surprised';
     case 'failed':
-      say(SERIFS.failed);
+      say(look.hatched ? P.failed : SERIFS.egg);
       show(look, 'sad');
-      await charaCtl.react('droop');
+      await charaCtl.react(P.motion.failed);
       return 'sad';
     case 'allDone':
-      say(SERIFS.allDone);
+      say(look.hatched ? P.allDone : '（卵が ぐらぐら ゆれている…！）');
       show(look, 'surprised');
-      await charaCtl.react('party');
+      await charaCtl.react(look.hatched ? P.motion.allDone : 'wobble');
       return 'surprised';
     case 'fed':
-      say(SERIFS.fed);
+      say(P.fed);
       show(look, 'normal');
       await fx.orbs(q.rect, 5);
       await charaCtl.react('munch');
@@ -737,14 +744,14 @@ async function playEvent(
     case 'levelUp': {
       const next = setLvKeepStage(look, e.lv);
       next.exp = Math.min(look.exp, CONFIG.EXP_PER_LV - 1);
-      say(SERIFS.levelUp(e.lv));
+      say(P.levelUp(e.lv));
       show(next, 'surprised');
       charaCtl.mark(`Lv.${e.lv}`, 'lv');
       await charaCtl.react('spin');
       return 'surprised';
     }
     case 'evolve':
-      say(SERIFS.evolve(e.stage));
+      say(P.evolve(e.stage));
       show({ ...look, lv: look.pendingLv ?? look.lv }, 'surprised');
       charaCtl.confetti(14);
       await charaCtl.react('pop');
@@ -755,7 +762,7 @@ async function playEvent(
       await charaCtl.react('wobble');
       return 'normal';
     case 'noBp':
-      say(SERIFS.noBp);
+      say(P.noBp);
       show(look, 'sad');
       await charaCtl.react('shake');
       return 'sad';
@@ -769,7 +776,7 @@ async function playEvent(
       show(look, 'normal');
       await charaCtl.react('wobble');
       await charaCtl.react('wobble');
-      say(SERIFS.hatch);
+      say(P.hatch);
       show({ ...look, hatched: true, lv: 1, maxLv: 1, exp: 0 }, 'surprised');
       charaCtl.mark('！');
       charaCtl.confetti(16);
@@ -777,16 +784,41 @@ async function playEvent(
       return 'surprised';
     }
     case 'dayClear':
-      say(SERIFS.dayClear);
+      say(P.dayClear);
       show({ ...look, affection: e.affection }, 'surprised');
       await charaCtl.react('jump');
       return 'surprised';
     case 'affectionDown': {
-      say(SERIFS.affectionDown(e.unfinished, e.affection));
+      say(P.affectionDown(e.unfinished, e.affection));
       show({ ...look, affection: e.affection }, 'sad');
       charaCtl.mark('♥ ↓', 'down');
       await charaCtl.react('droop');
       return 'sad';
+    }
+    case 'graduate': {
+      // 最終形態まで育った → なかまに入って、新しい卵がとどく
+      say(SERIFS.graduate(e.name));
+      show({ ...look, lv: look.pendingLv ?? look.lv }, 'surprised');
+      charaCtl.confetti(18);
+      await charaCtl.react('party');
+      await wait(1400);
+      await charaCtl.react('vanish');
+      await wait(300);
+      const egg = getState().chara;
+      await roulette.play(egg.kind);
+      show({ ...egg, hatched: false, eggDays: 0, lv: 0, exp: 0 }, 'normal');
+      say(`${SERIFS.newEgg} 前の子には「その他」の モンスター変更で いつでも会えるよ`);
+      await charaCtl.react('rollIn');
+      return 'normal';
+    }
+    case 'switch': {
+      // モンスター変更
+      // 「その他」から来るので、前の子は見せずに、新しい子が転がって入ってくる
+      const now = getState().chara;
+      show(now, now.hatched ? 'surprised' : 'normal');
+      say(now.hatched ? persona(now).hello : SERIFS.egg);
+      await charaCtl.react('rollIn');
+      return now.hatched ? 'surprised' : 'normal';
     }
     case 'eggBroken':
     case 'left': {
@@ -806,7 +838,7 @@ async function playEvent(
     case 'talk':
       say(greeting(look));
       show(look, look.hatched ? 'surprised' : 'normal');
-      await charaCtl.react(look.hatched ? 'hop' : 'wobble');
+      await charaCtl.react(look.hatched ? P.motion.talk : 'wobble');
       return look.hatched ? 'surprised' : 'normal';
   }
 }

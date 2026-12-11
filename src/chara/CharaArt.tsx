@@ -75,7 +75,7 @@ function Placeholder({
 
   return (
     <svg viewBox="0 0 200 200" className="size-full overflow-visible" role="img" aria-label="キャラ">
-      {stageId === 'final' && <Aura color={color} />}
+      {(stageId === 'final' || stageId === 'complete') && <Aura color={color} />}
       <g transform={`translate(100 196) scale(${scale}) translate(-100 -196)`}>
         {/* 影 */}
         <ellipse cx="100" cy="190" rx="58" ry="8" fill="#2F3441" opacity="0.08" />
@@ -90,8 +90,8 @@ function Placeholder({
         )}
         {kindId === 'tsunorin' && (
           <>
-            <path d="M70 62 L60 22 L88 54 Z" fill={stageId === 'final' ? '#FFD66E' : shade} strokeLinejoin="round" />
-            <path d="M130 62 L140 22 L112 54 Z" fill={stageId === 'final' ? '#FFD66E' : shade} strokeLinejoin="round" />
+            <path d="M70 62 L60 22 L88 54 Z" fill={(stageId === 'final' || stageId === 'complete') ? '#FFD66E' : shade} strokeLinejoin="round" />
+            <path d="M130 62 L140 22 L112 54 Z" fill={(stageId === 'final' || stageId === 'complete') ? '#FFD66E' : shade} strokeLinejoin="round" />
           </>
         )}
         {/* 体 */}

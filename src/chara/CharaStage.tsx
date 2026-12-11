@@ -120,6 +120,32 @@ const REACTIONS = {
     ease: 'easeIn',
     keep: true,
   },
+  // ---- 性格ごとの動き（serifs.ts の PERSONAS で使う） ----
+  sway: {
+    // おっとり: ゆら〜り
+    sound: 'boop',
+    mark: ['〜', 'small'],
+    frames: { rotate: [0, -7, 6, -4, 0], y: [0, -6, -6, -3, 0] },
+    times: [0, 0.3, 0.6, 0.85, 1],
+    duration: 1.8,
+    ease: 'easeInOut',
+  },
+  pui: {
+    // ツンデレ: ぷいっと そっぽを向く
+    sound: 'hmm',
+    mark: ['ぷいっ', 'small'],
+    frames: { scaleX: [1, -1, -1, 1], x: [0, 10, 10, 0], rotate: [0, 6, 6, 0] },
+    times: [0, 0.2, 0.8, 1],
+    duration: 1.2,
+  },
+  jolt: {
+    // こわがり: びくっ！ ぷるぷる
+    sound: 'big',
+    mark: ['！？', 'big'],
+    frames: { y: [0, -26, 0, 0, 0, 0], x: [0, 0, -4, 4, -3, 0], scaleY: [1, 1.08, 0.94, 1, 1, 1] },
+    times: [0, 0.25, 0.45, 0.6, 0.8, 1],
+    duration: 0.9,
+  },
   rollIn: {
     sound: 'boop',
     frames: { x: [-160, 10, 0], rotate: [-360, 10, 0], opacity: [0, 1, 1], y: [0, 0, 0], scale: [1, 1, 1] },

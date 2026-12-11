@@ -1,12 +1,14 @@
 // =============================================================
 // Other.tsx  その他タブ（Figma「画面案 v3実験」のプロフィール・歴代の達成タスク・設定）
-//   プロフィール … 名前とパートナーのキャラ、Lv・BP・連続日数、タグごとの達成数、キャラの情報
+//   プロフィール … 名前とパートナーのキャラ、Lv・BP・連続日数、タグごとの達成数、キャラの情報、
+//                  なかま（モンスター変更: 最終形態まで育てたキャラと入れかえられる）
 //   歴代の達成タスク … これまでに完了したものを月ごとに新しい順。タグで絞りこめる
 //   設定（右上の歯車）… 名前、発表・開発用のボタン
 // =============================================================
 
 import { useState } from 'react';
 import { CharaArt } from '../chara/CharaArt';
+import { persona } from '../chara/serifs';
 import { CheckCircle } from '../components/ItemRow';
 import { BangBadge, Icon, InfinityMark } from '../components/icons';
 import { resetOnboarding } from '../components/Onboarding';
@@ -24,7 +26,7 @@ export function Other({ goHome, restart }: { goHome: () => void; restart: () => 
   const [view, setView] = useState<View>('profile');
   if (view === 'history') return <History back={() => setView('profile')} />;
   if (view === 'settings') return <Settings back={() => setView('profile')} goHome={goHome} restart={restart} />;
-  return <Profile openHistory={() => setView('history')} openSettings={() => setView('settings')} />;
+  return <Profile openHistory={() => setView('history')} openSettings={() => setView('settings')} goHome={goHome} />;
 }
 
 const wrap = 'px-5 pt-[calc(env(safe-area-inset-top)+20px)]';
@@ -51,7 +53,7 @@ function countByTag(log: { tag: string }[]) {
 
 // ---------- プロフィール ----------
 
-function Profile({ openHistory, openSettings }: { openHistory: () => void; openSettings: () => void }) {
+function Profile({ openHistory, openSettings, goHome }: { openHistory: () => void; openSettings: () => void; goHome: () => void }) {
   const state = useGame();
   const chara = state.chara;
   const today = Rules.today(state);
@@ -123,7 +125,7 @@ function Profile({ openHistory, openSettings }: { openHistory: () => void; openS
           <Info label="姿" value={Rules.stageOf(chara).name} />
           <Info label={chara.hatched ? '誕生日' : '卵がとどいた日'} value={formatDate(chara.born)} />
           <Info label="いっしょにいる日数" value={`${daysBetween(chara.born, today) + 1}日`} />
-          <Info label="性格" value={chara.personality} />
+          <Info label="性格" value={chara.hatched ? `${chara.personality}（${persona(chara).about}）` : '？？？（うまれてからのお楽しみ）'} />
           {chara.hatched && (
             <div className="flex justify-between gap-3 py-1.5">
               <dt className="text-sub">親密度</dt>
@@ -148,6 +150,8 @@ function Profile({ openHistory, openSettings }: { openHistory: () => void; openS
         )}
       </Card>
 
+      <Party goHome={goHome} />
+
       {state.history.length > 0 && (
         <Card className="mt-3">
           <h2 className="mb-2 text-[15px] font-black">これまで育てたキャラ</h2>
@@ -167,6 +171,50 @@ function Profile({ openHistory, openSettings }: { openHistory: () => void; openS
         </Card>
       )}
     </div>
+  );
+}
+
+/** なかま（モンスター変更）。最終形態まで育てたキャラは ここに入り、いつでも入れかえられる */
+function Party({ goHome }: { goHome: () => void }) {
+  const state = useGame();
+  return (
+    <Card className="mt-3">
+      <h2 className="text-[15px] font-black">なかま・モンスター変更</h2>
+      {state.party.length === 0 ? (
+        <p className="mt-1 text-xs text-sub">
+          最終形態まで育てると、なかまに入って 新しい卵がもらえるよ。
+          <br />
+          なかまの子には、ここでいつでも こうたいできる。
+        </p>
+      ) : (
+        <>
+          <p className="mt-0.5 mb-2 text-xs text-sub">押すと、いま育てている子と こうたいするよ（育てとちゅうの子も そのまま残る）</p>
+          <ul className="space-y-2">
+            {state.party.map((c, i) => (
+              <li key={i}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    act((s) => Rules.switchChara(s, i));
+                    goHome();
+                  }}
+                  className="flex w-full items-center gap-3 rounded-2xl bg-bg px-3 py-2 text-left text-sm transition-colors hover:bg-line2"
+                >
+                  <CharaArt chara={c} className="size-12 shrink-0" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-bold">{Rules.charaName(c)}</span>
+                    <span className="block text-xs text-sub">
+                      {c.hatched ? `${Rules.stageOf(c).name}・Lv.${c.lv}・${c.personality}` : `卵（${c.eggDays}/${CONFIG.EGG_DAYS}日）`}
+                    </span>
+                  </span>
+                  <span className="shrink-0 rounded-full bg-blue-strong px-3 py-1 text-xs font-bold text-white">こうたい</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Card>
   );
 }
 

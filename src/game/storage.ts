@@ -18,8 +18,12 @@ function migrate(state: GameState) {
     if (!CONFIG.CHARA_KINDS.some((k) => k.id === c.kind)) c.kind = CONFIG.CHARA_KINDS[0].id;
     c.affection ??= CONFIG.AFFECTION_START;
   };
+  state.party ??= [];
   fix(state.chara);
   state.history.forEach(fix);
+  state.party.forEach(fix);
+  // 前の性格（げんきだけ）はそのまま。知らない性格は げんき に
+  for (const c of [state.chara, ...state.party]) if (!CONFIG.PERSONALITIES.includes(c.personality)) c.personality = CONFIG.PERSONALITIES[0];
 }
 
 const STORAGE_KEY = 'bikkuri-todo';
