@@ -24,7 +24,7 @@ import { roulette, RouletteOverlay } from '../chara/EggRoulette';
 import { fx } from '../chara/fx';
 import { wait } from '../chara/motionPref';
 import { doneLine, greeting, persona, pick, SERIFS, tierOf } from '../chara/serifs';
-import { buzz, playSound } from '../chara/sfx';
+import { buzz, playOrb, playSound } from '../chara/sfx';
 import { stage, useStage, type Queued } from '../chara/stage';
 import { BangBadge, Icon, InfinityMark } from '../components/icons';
 import { ItemRow } from '../components/ItemRow';
@@ -52,6 +52,7 @@ export function Home() {
   const [face, setFace] = useState<Face>('normal');
   const [view, setView] = useState<View>('main');
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [panelTop, setPanelTop] = useState<number | null>(null); // 成長パネルの上のふち（キャラを その上に置く）
   const alive = useRef(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const s = useScale(boxRef);
@@ -140,6 +141,19 @@ export function Home() {
   }
 
   const grow = view === 'grow';
+
+  // 成長画面のキャラの置き場所（ver2: パネルに隠れないように、パネルの上に収まる大きさ・高さにする）
+  const baseTop = px(190);
+  const baseSize = px(170);
+  let growScale = 255 / 170;
+  let growY = px(12);
+  if (panelTop != null) {
+    const ceil = px(62) + 64; // ふきだしの下
+    const floor = panelTop - px(14); // パネルの少し上（影の分）
+    const size = Math.max(px(120), Math.min(px(255), floor - ceil));
+    growScale = size / baseSize;
+    growY = floor - size / 2 - (baseTop + baseSize / 2);
+  }
   const talk = () => {
     if (!stage.busy()) stage.enqueue([{ type: 'talk' }], structuredClone(state.chara), null);
   };
@@ -221,14 +235,14 @@ export function Home() {
         <motion.div
           className="absolute left-1/2 rounded-[50%] bg-[#1f2945]/15 blur-[3px]"
           style={{ width: px(91), height: px(13), marginLeft: px(-45.5), top: px(344) }}
-          animate={{ y: grow ? px(34) : 0, scaleX: grow ? 1.1 : 1 }}
+          animate={{ y: grow ? baseTop + baseSize / 2 + growY + (baseSize * growScale) / 2 - px(16) * growScale - px(344) : 0, scaleX: grow ? growScale * 0.75 : 1 }}
           transition={{ type: 'spring', stiffness: 200, damping: 26 }}
           aria-hidden="true"
         />
         <motion.div
           className="absolute left-1/2"
           style={{ width: px(170), height: px(170), marginLeft: px(-85), top: px(190) }}
-          animate={{ scale: grow ? 255 / 170 : 1, y: grow ? px(12) : 0 }}
+          animate={{ scale: grow ? growScale : 1, y: grow ? growY : 0 }}
           transition={{ type: 'spring', stiffness: 200, damping: 26 }}
         >
           <CharaStage chara={look} face={face} onTap={talk} className="size-full" />
@@ -272,7 +286,7 @@ export function Home() {
         </AnimatePresence>
 
         {/* 成長パネル */}
-        <AnimatePresence>{grow && <GrowPanel chara={look} bp={state.bp} busy={busy} top={px(486)} />}</AnimatePresence>
+        <AnimatePresence>{grow && <GrowPanel chara={look} bp={state.bp} busy={busy} top={px(486)} onTop={setPanelTop} />}</AnimatePresence>
 
         {/* 今日のやること（下から出るシート）。景色を押すと しまう */}
         <AnimatePresence>
@@ -467,6 +481,7 @@ function BigButton({
 // ---------- その日はじめて開いたとき ----------
 
 function StreakBanner({ streak }: { streak: number }) {
+  const big = Rules.isStreakMilestone(streak);
   return (
     <motion.div
       className="pointer-events-none absolute inset-0 z-40 grid place-items-center bg-[#1f2945]/25"
@@ -478,21 +493,35 @@ function StreakBanner({ streak }: { streak: number }) {
       aria-live="polite"
     >
       <motion.div
-        className="flex w-[270px] flex-col items-center rounded-[32px] border border-[#a9c8f2] bg-gradient-to-b from-[#fff7e6] to-[#e6f0ff] px-6 py-6 text-center text-[#1f2945] shadow-[var(--shadow-lift)]"
+        className={`relative flex w-[270px] flex-col items-center rounded-[32px] border px-6 py-6 text-center text-[#1f2945] shadow-[var(--shadow-lift)] ${
+          big ? 'border-[#f2c14e] bg-gradient-to-b from-[#fff3c4] to-[#ffe0ec]' : 'border-[#a9c8f2] bg-gradient-to-b from-[#fff7e6] to-[#e6f0ff]'
+        }`}
         initial={{ scale: 0.7, y: 20 }}
         animate={{ scale: 1, y: 0 }}
         exit={{ scale: 0.9, opacity: 0 }}
         transition={{ type: 'spring', stiffness: 320, damping: 18 }}
       >
+        {big && (
+          <motion.span
+            className="absolute -top-4 rounded-full bg-[#ff8f5a] px-4 py-1 text-sm font-black text-white shadow-[var(--shadow-soft)]"
+            initial={{ scale: 0, rotate: -12 }}
+            animate={{ scale: [0, 1.2, 1], rotate: [-12, 6, -4] }}
+            transition={{ delay: 0.35, duration: 0.6 }}
+          >
+            きりのいい記録！
+          </motion.span>
+        )}
         <InfinityMark className="w-[46px]" />
         {streak > 0 ? (
           <>
             <p className="mt-2 text-sm font-bold text-[#4a5270]">きのうまでで</p>
             <p className="font-black">
-              <CountUp to={streak} className="tabular text-[56px] leading-none" />
+              <CountUp to={streak} className={`tabular leading-none ${big ? 'text-[68px] text-[#d9480f]' : 'text-[56px]'}`} />
               <span className="text-2xl">日連続！</span>
             </p>
-            <p className="mt-2 text-xs font-bold text-[#4a5270]">今日もぜんぶ終わらせて のばそう</p>
+            <p className="mt-2 text-xs font-bold text-[#4a5270]">
+              {big ? milestoneNote(streak) : '今日もぜんぶ終わらせて のばそう'}
+            </p>
           </>
         ) : (
           <>
@@ -503,6 +532,14 @@ function StreakBanner({ streak }: { streak: number }) {
       </motion.div>
     </motion.div>
   );
+}
+
+/** きりのいい数字の日の、ひとこと */
+function milestoneNote(n: number) {
+  if (n >= 100) return `${n}日！ もう立派な習慣だね。ほんとうに すごい！`;
+  if (n >= 30) return 'ひと月以上つづいた！ 胸をはっていいよ';
+  if (n >= 7) return '1週間以上つづいた！ この調子！';
+  return 'いい流れ！ このまま つづけよう';
 }
 
 /** 0 から to まで数字が増えていく */
@@ -737,11 +774,36 @@ function growth(chara: Chara) {
   return { cur, next, have, need };
 }
 
-function GrowPanel({ chara, bp, busy, top }: { chara: Chara; bp: number; busy: boolean; top: number }) {
+function GrowPanel({
+  chara,
+  bp,
+  busy,
+  top,
+  onTop,
+}: {
+  chara: Chara;
+  bp: number;
+  busy: boolean;
+  top: number;
+  /** パネルの上のふちの位置を知らせる（キャラをその上に置くため） */
+  onTop: (y: number) => void;
+}) {
   const g = growth(chara);
   const curIdx = CONFIG.STAGES.findIndex((x) => x.id === g.cur.id);
+  const ref = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => onTop(el.offsetTop); // offsetTop は 出てくる途中の動き（transform）を含まない
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    if (el.parentElement) ro.observe(el.parentElement);
+    return () => ro.disconnect();
+  }, [onTop]);
   return (
     <motion.section
+      ref={ref}
       aria-label="成長"
       className="absolute inset-x-0 rounded-t-[28px] border-[0.5px] border-line bg-card px-[31px] pt-6 pb-4 shadow-[0_10px_15px_rgb(40_60_120/0.14)]"
       style={{ minHeight: `calc(100% - ${top}px - env(safe-area-inset-top) - 75px)`, bottom: NAV }}
@@ -809,6 +871,7 @@ function GrowPanel({ chara, bp, busy, top }: { chara: Chara; bp: number; busy: b
 /**
  * BPをあげるボタン（12/11 決定: 「1Lv分」と「ぜんぶ」から選ぶ）
  * キャラが食べている間（リアクション中）は押せない。押しすぎてLvが上がりすぎるのを防ぐ
+ * 1Lv分のBPがたまっていないときは「1Lv分」は押せず、「ぜんぶ」だけ押せる（ver2）
  */
 function FeedButtons({ chara, bp, busy }: { chara: Chara; bp: number; busy: boolean }) {
   const oneLv = Math.max(1, Rules.expToNext(chara.lv) - chara.exp);
@@ -817,18 +880,19 @@ function FeedButtons({ chara, bp, busy }: { chara: Chara; bp: number; busy: bool
     act((s) => Rules.feed(s, amount), el.getBoundingClientRect());
   };
   const disabled = busy || bp <= 0;
+  const oneDisabled = disabled || bp < oneLv;
   return (
     <>
       <div className="mt-3.5 flex gap-2">
         <button
           type="button"
-          disabled={disabled}
-          onClick={(e) => give(Math.min(oneLv, bp), e.currentTarget)}
+          disabled={oneDisabled}
+          onClick={(e) => give(oneLv, e.currentTarget)}
           className="flex h-[52px] flex-[3] items-center justify-center gap-2 rounded-[26px] bg-blue-strong text-base font-bold text-white shadow-[0_4px_5px_rgb(10_94_217/0.3)] transition-transform select-none active:scale-[0.97] disabled:opacity-45 disabled:shadow-none"
         >
           <BangBadge size={22} />
           <span>
-            1Lv分 あげる <span className="tabular text-sm opacity-90">（{Math.min(oneLv, bp)}）</span>
+            1Lv分 あげる <span className="tabular text-sm opacity-90">（{oneLv}）</span>
           </span>
         </button>
         <button
@@ -841,7 +905,13 @@ function FeedButtons({ chara, bp, busy }: { chara: Chara; bp: number; busy: bool
         </button>
       </div>
       <p className="mt-1.5 text-center text-xs font-bold text-sub" aria-live="polite">
-        {busy ? 'もぐもぐ… 食べ終わるまで まってね' : bp <= 0 ? 'タスクを完了すると ！（BP）が たまります' : `次のLvまで あと ${oneLv} BP`}
+        {busy
+          ? 'もぐもぐ… 食べ終わるまで まってね'
+          : bp <= 0
+            ? 'タスクを完了すると ！（BP）が たまります'
+            : bp < oneLv
+              ? `1Lv分まで あと ${oneLv - bp} BP。「ぜんぶ」なら あげられる`
+              : `次のLvまで あと ${oneLv} BP`}
       </p>
     </>
   );
@@ -912,11 +982,19 @@ async function playEvent(
       return 'surprised';
     case 'login': {
       // その日はじめて開いた → 「〇日連続！」
-      playSound('streak');
+      // 3・7・10・30・100日など きりのいい数字の日は、いつもより大きく褒める（12/11 決定）
+      const big = Rules.isStreakMilestone(e.streak);
+      playSound(big ? 'party' : 'streak');
       stage.setBanner({ streak: e.streak });
-      say(look.hatched ? P.streak(e.streak) : SERIFS.eggStreak(e.streak));
+      say(look.hatched ? (big ? P.milestone(e.streak) : P.streak(e.streak)) : SERIFS.eggStreak(e.streak));
       show(look, look.hatched ? 'surprised' : 'normal');
-      await wait(2600);
+      if (big) {
+        buzz([40, 60, 40, 60, 120]);
+        charaCtl.mark('！', 'lv');
+        charaCtl.confetti(22);
+        if (look.hatched) void charaCtl.react(P.motion.allDone);
+      }
+      await wait(big ? 3600 : 2600);
       stage.setBanner(null);
       await wait(250);
       return look.hatched ? 'surprised' : 'normal';
@@ -924,7 +1002,8 @@ async function playEvent(
     case 'fed':
       say(pick(P.fed));
       show(look, 'normal');
-      await fx.orbs(q.rect, 5);
+      // BPの量で玉の数が変わる（多くあげると たくさん飛んで、音も高くまで上がる）
+      await fx.orbs(q.rect, Math.min(8, 4 + Math.floor(e.amount / 150)), playOrb);
       await charaCtl.react('munch');
       return 'normal';
     case 'levelUp': {

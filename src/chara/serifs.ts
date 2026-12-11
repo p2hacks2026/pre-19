@@ -61,6 +61,8 @@ export interface Persona {
   affectionDown: (pct: number, affection: number, zero: number) => string;
   /** その日はじめて開いたとき。n = 連続日数 */
   streak: (n: number) => string;
+  /** 連続日数が きりのいい数字（3・7・10・30・100日など）のとき。いつもより大きく褒める */
+  milestone: (n: number) => string;
   lonely: string;
   greet: [morning: string, day: string, night: string];
   deadline: (name: string, days: number) => string;
@@ -94,6 +96,7 @@ export const PERSONAS: Record<string, Persona> = {
     affectionDown: (pct, a, zero) =>
       zero > 0 ? 'きのう… 会いに来てくれなかったね…' : a < 40 ? `きのう ${pct}%も 残ってた… もう知らない…` : `きのう ${pct}% 残ってたよ… ちょっと さみしい`,
     streak: (n) => (n > 0 ? `${n}日連続！ 今日も驚かせてね！` : 'おはよ！ 今日から いっしょに がんばろ！'),
+    milestone: (n) => `す、すごーい！！ ${n}日連続だよ！？ こんなに つづくなんて びっくりしすぎて ひっくり返りそう！`,
     lonely: 'さいきん そっけないね…',
     greet: ['おはよ！ 今日はなにで驚かせてくれるの？', 'おかえり！ 今日もいっしょに がんばろ！', 'ふぁ… まだ起きてたの？ 寝る前に あと1こ、どう？'],
     deadline: (name, d) => `「${name}」、${days(d)}だよ！`,
@@ -121,6 +124,7 @@ export const PERSONAS: Record<string, Persona> = {
     affectionDown: (pct, a, zero) =>
       zero > 0 ? 'きのうは… 来なかったねぇ… まってたよぉ…' : a < 40 ? `${pct}%も 残ってたねぇ… ちょっと かなしいなぁ…` : `きのうは ${pct}% 残ってたよぉ〜…`,
     streak: (n) => (n > 0 ? `${n}日も つづいてるんだねぇ〜 すごいねぇ〜` : 'ふぁ〜… 今日から よろしくねぇ〜'),
+    milestone: (n) => `わぁ〜… ${n}日も つづいたんだねぇ〜 ほんとうに すごいよぉ〜 おいわいしようねぇ〜`,
     lonely: 'さいきん… あんまり 会えないねぇ…',
     greet: ['ふぁ〜… おはよぉ〜…', 'おかえり〜 ゆっくりしていってねぇ〜', 'もう夜だねぇ〜… ねむねむ…'],
     deadline: (name, d) => `「${name}」… ${days(d)}だった気がする〜`,
@@ -148,6 +152,7 @@ export const PERSONAS: Record<string, Persona> = {
     affectionDown: (pct, a, zero) =>
       zero > 0 ? 'きのう どこ行ってたのよ… べつに まってないけど' : a < 40 ? `また ${pct}%も 残して… もう知らないんだから！` : `${pct}% 残ってたけど？ …べつに気にしてないし`,
     streak: (n) => (n > 0 ? `${n}日連続… ま、まあまあね。今日もやりなさいよ` : 'きょうから？ …しょうがないわね、つきあってあげる'),
+    milestone: (n) => `${n}日連続…！？ …べ、べつに感動なんてしてないんだから！ …でも、ほんとに えらいわよ`,
     lonely: 'べつに… さみしくなんか ないし…',
     greet: ['おはよ。…べつに待ってたわけじゃないから', 'おかえり。…おそいじゃん', 'まだ起きてるの？ …はやく寝なさいよ'],
     deadline: (name, d) => `「${name}」、${days(d)}でしょ。わすれてないよね？`,
@@ -175,6 +180,7 @@ export const PERSONAS: Record<string, Persona> = {
     affectionDown: (pct, a, zero) =>
       zero > 0 ? 'き、きのう… ひとりで こわかったよぉ…' : a < 40 ? `ま、また ${pct}%も… ぼく、いらない子…？` : `きのう ${pct}% 残ってた… だいじょうぶ…？`,
     streak: (n) => (n > 0 ? `${n}日連続…！ い、いっしょにいてくれて ありがとう…` : 'き、きょうから… よろしくね…'),
+    milestone: (n) => `${n}日連続…！！ すごい… すごいよ…！ ずっと いっしょにいてくれて、うれしい…！`,
     lonely: 'ひとりは こわいよぉ…',
     greet: ['お、おはよう… きょうも いっしょにいてね…', 'お、おかえり…！ まってた…', 'よ、夜は こわいよぉ… はやく寝よ…？'],
     deadline: (name, d) => `ひぃっ！「${name}」、${days(d)}だよ…！`,

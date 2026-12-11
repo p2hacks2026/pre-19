@@ -134,6 +134,20 @@ describe('成長（BP → Lv → 姿）', () => {
     expect(R.expTotal(3)).toBe(R.expToNext(1) + R.expToNext(2));
   });
 
+  it('次のLvに必要なBPは 100＋20×Lv。成体 800、卒業（完全体）3,500、最終形態 8,400（12/11 夜 変更）', () => {
+    expect(R.expToNext(1)).toBe(120);
+    expect(R.expToNext(10)).toBe(300);
+    const total = (id: string) => R.expTotal(CONFIG.STAGES.find((x) => x.id === id)!.minLv);
+    expect(total('adult')).toBe(800);
+    expect(total('complete')).toBe(3500);
+    expect(total('final')).toBe(8400);
+  });
+
+  it('連続日数の きりのいい数字', () => {
+    expect([3, 7, 10, 30, 100, 200].every(R.isStreakMilestone)).toBe(true);
+    expect([0, 1, 2, 4, 11, 101].some(R.isStreakMilestone)).toBe(false);
+  });
+
   it('BPを使うとたまっていき、Lvが上がる。区切りのLvで成体', () => {
     const adultLv = CONFIG.STAGES.find((x) => x.id === 'adult')!.minLv;
     const s = hatch(fresh(), adultLv - 1);

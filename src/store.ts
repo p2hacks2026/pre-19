@@ -87,6 +87,27 @@ export function addDemoBp(n: number) {
   });
 }
 
+/**
+ * デモ用: 次の姿の 1つ手前のLvまで進めて、1Lv分のBPを持たせる（ver2）。
+ * 「成長」で「1Lv分 あげる」を押すと、すぐ次の姿（進化・卒業）を見せられる。
+ * 卵の間と、最終形態のときは何もしない（false を返す）
+ */
+export function demoBeforeNextStage(): boolean {
+  const c = state.chara;
+  if (!c.hatched) return false;
+  const idx = CONFIG.STAGES.findIndex((x) => x.id === Rules.stageOf(c).id);
+  const next = CONFIG.STAGES[idx + 1];
+  if (!next) return false;
+  act((s) => {
+    const ch = s.chara;
+    ch.lv = Math.max(ch.lv, next.minLv - 1);
+    ch.maxLv = Math.max(ch.maxLv, ch.lv);
+    ch.exp = 0;
+    s.bp = Math.max(s.bp, Rules.expToNext(ch.lv));
+  });
+  return true;
+}
+
 /** デモ用: アプリの中の日付を1日進める */
 export function nextDay() {
   act((s) => {

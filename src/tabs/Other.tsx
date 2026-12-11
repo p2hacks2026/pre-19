@@ -22,7 +22,7 @@ import * as Rules from '../game/rules';
 import { saveState } from '../game/storage';
 import type { GameState } from '../game/types';
 import { canVibrate } from '../chara/sfx';
-import { act, addDemoBp, getState, nextDay, resetAll, useGame } from '../store';
+import { act, addDemoBp, demoBeforeNextStage, getState, nextDay, resetAll, useGame } from '../store';
 import { Hearts } from './Home';
 
 type View = 'profile' | 'history' | 'settings';
@@ -313,7 +313,7 @@ const SECTIONS: { id: Section; label: string; sub: string; icon: IconName }[] = 
   { id: 'sound', label: '音とバイブ', sub: '効果音・スマホのふるえ', icon: 'clock' },
   { id: 'data', label: 'データ', sub: '書き出し・読み込み・全部消す', icon: 'copy' },
   { id: 'help', label: 'ルールとヘルプ', sub: 'BPのもらい方・好感度の増え方と減り方', icon: 'list' },
-  { id: 'demo', label: '発表・デモ用', sub: '次の日へ進める・BPを増やす', icon: 'next' },
+  { id: 'demo', label: '発表・デモ用', sub: '次の日へ進める・BPを増やす・次の姿の手前まで', icon: 'next' },
 ];
 
 function Settings({ back, goHome, restart }: { back: () => void; goHome: () => void; restart: () => void }) {
@@ -437,6 +437,9 @@ function HelpPage() {
         <p className="mt-1 text-xs text-sub">
           例: Lv.1→2 は {Rules.expToNext(1)}、Lv.10→11 は {Rules.expToNext(10)}、Lv.20→21 は {Rules.expToNext(20)}
         </p>
+        <p className="mt-1 text-xs text-sub">
+          めやす: 1日10個（{C.BP_PER_ITEM * 10 + C.ALL_DONE_BONUS} BP）終わらせると、うまれてから 約3日で成体、約2週間で卒業（完全体）、約1か月で最終形態。
+        </p>
         <p className="mt-2">姿: 卵（{C.EGG_DAYS}日 ぜんぶ終わらせると うまれる）→ {stages}</p>
         <p className="mt-1 text-xs text-sub">
           完全体まで育てると「なかま」に入り、新しい卵がもらえます。なかまの子は いつでも交代でき、育てつづけると最終形態になります。Lvは下がりません。
@@ -505,12 +508,26 @@ function DemoSettings({ goHome, restart }: { goHome: () => void; restart: () => 
         <ListRow sub={`いま ${state.bp} BP。タスクを入れなくても 成長を見せられる`} onClick={() => addDemoBp(200)}>
           BPを +200 する
         </ListRow>
+        <ListRow sub={beforeNextSub(state)} onClick={() => demoBeforeNextStage() && goHome()}>
+          次の姿の手前まで 進める
+        </ListRow>
         <ListRow sub="卵がとどく説明（はじめて①〜③）" onClick={restart}>
           はじめての説明をもう一度見る
         </ListRow>
       </div>
     </>
   );
+}
+
+/** 「次の姿の手前まで」の説明 */
+function beforeNextSub(state: GameState) {
+  const c = state.chara;
+  if (!c.hatched) return '卵の間は使えません（「次の日へ」で孵化させてから）';
+  const idx = CONFIG.STAGES.findIndex((x) => x.id === Rules.stageOf(c).id);
+  const next = CONFIG.STAGES[idx + 1];
+  if (!next) return 'もう最終形態です';
+  const grad = next.id === CONFIG.GRADUATE_STAGE ? '（卒業）' : '';
+  return `Lv.${next.minLv - 1} にして 1Lv分のBPを持たせる。「成長」→「1Lv分 あげる」で ${next.name}${grad} になる`;
 }
 
 /** キャラの性格。「驚き方を見てみる」でホームに行って、その性格のリアクションをする */

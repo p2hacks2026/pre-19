@@ -311,6 +311,11 @@ export function login(state: GameState, now = new Date()): GameEvent[] {
   return [{ type: 'login', bp, streak: state.streak }, ...checkAllDone(state, day)];
 }
 
+/** 連続日数が「きりのいい数字」か（特別に褒める） */
+export function isStreakMilestone(n: number): boolean {
+  return n > 0 && (CONFIG.STREAK_MILESTONES.includes(n) || n % 100 === 0);
+}
+
 // ---------- 成長（BPを使ってLvを上げる） ----------
 
 export function feed(state: GameState, amount: number): GameEvent[] {

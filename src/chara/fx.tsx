@@ -39,8 +39,8 @@ export const fx = {
     set([...particles, { id: nextId++, kind: 'text', text, x: rect.left + rect.width / 2, y: rect.top, big }]);
   },
 
-  /** BPの玉をキャラに向かって飛ばす。全部とどいたら終わる */
-  orbs(from: DOMRect | null, count = 5): Promise<void> {
+  /** BPの玉をキャラに向かって飛ばす。全部とどいたら終わる。onArrive(i) は i 番目の玉がとどいたとき（音を鳴らす） */
+  orbs(from: DOMRect | null, count = 5, onArrive?: (i: number) => void): Promise<void> {
     if (!target || prefersReducedMotion()) return new Promise((r) => setTimeout(r, 300));
     const t = target.getBoundingClientRect();
     const tx = t.left + t.width / 2;
@@ -61,7 +61,7 @@ export const fx = {
         bend: (i % 2 ? 1 : -1) * (40 + Math.random() * 40),
         delay: i * 0.11,
       });
-      promises.push(new Promise((r) => doneCallbacks.set(id, r)));
+      promises.push(new Promise<void>((r) => doneCallbacks.set(id, r)).then(() => onArrive?.(i)));
     }
     set([...particles, ...added]);
     return Promise.all(promises).then(() => undefined);

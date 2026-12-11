@@ -16,8 +16,10 @@ import type { Status } from '../game/types';
 import { Icon } from './icons';
 import { TagChip } from './ui';
 
-const SWIPE = 56; // これ以上動かしたら決定（px）
-const FLICK = 450; // これより速くはらっても決定（px/秒）
+// ver2: ちょっとさわっただけで決まってしまうので、しっかり動かしたときだけ決まるようにした
+const SWIPE = 120; // これ以上動かしたら決定（px）。色が濃くなりきって、文字が大きくなったら決まる
+const FLICK_MIN = 70; // はらって決めるときも、最低これだけは動かす（px）
+const FLICK = 900; // これより速くはらったら決定（px/秒）
 
 export function ItemRow({
   name,
@@ -47,8 +49,12 @@ export function ItemRow({
 }) {
   const x = useMotionValue(0);
   const rowRef = useRef<HTMLDivElement>(null);
-  const doneOpacity = useTransform(x, [0, 24], [0, 1]);
-  const failOpacity = useTransform(x, [-24, 0], [1, 0]);
+  // 動かした分だけ色が濃くなり、決まるところ（SWIPE）を越えると文字がポンと大きくなる
+  const doneOpacity = useTransform(x, [0, SWIPE], [0.15, 1]);
+  const failOpacity = useTransform(x, [-SWIPE, 0], [1, 0.15]);
+  const doneScale = useTransform(x, [SWIPE - 12, SWIPE], [0.85, 1.12]);
+  const failScale = useTransform(x, [-SWIPE, -SWIPE + 12], [1.12, 0.85]);
+  const sliding = useRef(false);
 
   const done = status === 'done';
   const failed = status === 'failed';
@@ -62,26 +68,40 @@ export function ItemRow({
     if (el && onStatus) onStatus(next, el.getBoundingClientRect());
   };
 
+  // 決まったら、行が最後まですべっていってから 完了（できなかった）になり、もどってくる
+  const slideAndFire = async (next: Status, dir: 1 | -1) => {
+    sliding.current = true;
+    const w = rowRef.current?.offsetWidth ?? 360;
+    await animate(x, dir * w, { duration: 0.22, ease: [0.3, 0, 0.6, 1] });
+    fire(next);
+    await animate(x, 0, { type: 'spring', stiffness: 260, damping: 26 });
+    sliding.current = false;
+  };
+
   return (
     <div className={`relative ${late && !done ? 'grayscale' : ''}`}>
       {canSwipe && (
         <>
           <motion.div
             style={{ opacity: doneOpacity }}
-            className="absolute inset-0 flex items-center gap-1.5 rounded-[32px] bg-ok-strong pl-[18px] text-sm font-bold text-white"
+            className="absolute inset-0 flex items-center rounded-[32px] bg-ok-strong pl-[18px] text-sm font-bold text-white"
             aria-hidden="true"
           >
-            <Icon name="check" className="size-5" strokeWidth={2.2} />
-            完了
+            <motion.span style={{ scale: doneScale }} className="flex origin-left items-center gap-1.5">
+              <Icon name="check" className="size-5" strokeWidth={2.2} />
+              完了
+            </motion.span>
           </motion.div>
           {canLeft && (
             <motion.div
               style={{ opacity: failOpacity }}
-              className="absolute inset-0 flex items-center justify-end gap-1.5 rounded-[32px] bg-ng pr-[18px] text-sm font-bold text-white"
+              className="absolute inset-0 flex items-center justify-end rounded-[32px] bg-ng pr-[18px] text-sm font-bold text-white"
               aria-hidden="true"
             >
-              できなかった
-              <Icon name="x" className="size-[18px]" strokeWidth={2} />
+              <motion.span style={{ scale: failScale }} className="flex origin-right items-center gap-1.5">
+                できなかった
+                <Icon name="x" className="size-[18px]" strokeWidth={2} />
+              </motion.span>
             </motion.div>
           )}
         </>
@@ -90,16 +110,18 @@ export function ItemRow({
         ref={rowRef}
         drag={canSwipe ? 'x' : false}
         dragConstraints={{ left: 0, right: 0 }}
-        dragElastic={{ left: canLeft ? 0.9 : 0.08, right: canRight ? 0.9 : 0.08 }}
+        dragElastic={{ left: canLeft ? 0.75 : 0.08, right: canRight ? 0.75 : 0.08 }}
         dragMomentum={false}
         dragDirectionLock
         style={{ x }}
-        onDragEnd={(_, info) => {
-          const dx = info.offset.x;
-          const v = info.velocity.x;
-          if (canRight && (dx > SWIPE || (dx > 20 && v > FLICK))) fire('done');
-          else if (canLeft && (dx < -SWIPE || (dx < -20 && v < -FLICK))) fire('failed');
-          animate(x, 0, { type: 'spring', stiffness: 500, damping: 35 });
+        onDragEnd={() => {
+          if (sliding.current) return;
+          // 指の動きではなく、行が実際に動いた量で決める（ちょっとさわっただけでは決まらない）
+          const dx = x.get();
+          const v = x.getVelocity();
+          if (canRight && (dx > SWIPE || (dx > FLICK_MIN && v > FLICK))) void slideAndFire('done', 1);
+          else if (canLeft && (dx < -SWIPE || (dx < -FLICK_MIN && v < -FLICK))) void slideAndFire('failed', -1);
+          else animate(x, 0, { type: 'spring', stiffness: 500, damping: 35 });
         }}
         className={`relative flex min-h-[63px] touch-pan-y items-center gap-3 rounded-[32px] border border-line px-4 py-3 shadow-[0_2px_4px_rgb(31_41_69/0.1)] ${
           canSwipe ? 'cursor-grab active:cursor-grabbing' : ''

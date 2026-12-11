@@ -14,7 +14,7 @@ import { getState } from '../store';
 
 // ファイルで鳴らす音（public/sounds/ に置いたもの）
 // 素材: Kenney「Interface Sounds」「Music Jingles」（CC0。クレジット表記なしで使える）を mp3 に変換したもの
-// munch（もぐもぐ）は合う音がなかったので、作る音のまま
+// munch（もぐもぐ）は合う音がなかったので、作る音（ver2: かぶりつく音3回＋「おいしい♪」の2音に作り直した）
 const SOUND_FILES: Partial<Record<SoundName, string>> = {
   pop: 'confirmation_001.mp3', // タスク完了（げんき）: ポン↑
   big: 'confirmation_002.mp3', // タスク完了（ツンデレ・こわがりの大きな驚き）: キラキラ↑
@@ -63,7 +63,23 @@ export function playSound(name: SoundName, force = false) {
   playSynth(name);
 }
 
-function playFile(file: string, name: SoundName) {
+// エサの玉がキャラにとどいたときの音（ver2: BPをあげたときの音が さみしかったので足した）
+// 玉が1つとどくごとに、ド・レ・ミ・ソ・ラ… と高くなっていく（ガラスの「キン」を高さを変えて鳴らす）
+const ORB_FILE = 'glass_002.mp3';
+const ORB_SCALE = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3, 2, 9 / 4, 5 / 2];
+
+/** i 番目の玉がとどいた音 */
+export function playOrb(i: number) {
+  if (!getState().settings.sound) return;
+  const rate = ORB_SCALE[Math.min(i, ORB_SCALE.length - 1)];
+  if (broken.has(ORB_FILE)) {
+    playSynthNotes([[1046 * rate, 0.12]], 'sine');
+    return;
+  }
+  playFile(ORB_FILE, 'boop', rate);
+}
+
+function playFile(file: string, name: SoundName, rate = 1) {
   try {
     const src = `${import.meta.env.BASE_URL}sounds/${file}`;
     let base = cache.get(src);
@@ -74,6 +90,12 @@ function playFile(file: string, name: SoundName) {
     }
     const a = base.cloneNode(true) as HTMLAudioElement; // 同じ音が重なっても鳴るように
     a.volume = 0.7;
+    if (rate !== 1) {
+      // 速く鳴らして 音を高くする（高さを保つ機能を切る）
+      a.preservesPitch = false;
+      (a as HTMLAudioElement & { webkitPreservesPitch?: boolean }).webkitPreservesPitch = false;
+      a.playbackRate = rate;
+    }
     a.play().catch((err: unknown) => {
       // 自動再生の制限（まだ画面にさわっていない）なら何もしない。読めなかったら作る音にする
       if (err instanceof DOMException && err.name === 'NotAllowedError') return;
@@ -86,12 +108,25 @@ function playFile(file: string, name: SoundName) {
 }
 
 function playSynth(name: SoundName) {
+  if (name === 'munch') {
+    playMunch();
+    return;
+  }
+  playSynthNotes(SYNTH[name]);
+}
+
+function audio() {
+  ctx ??= new AudioContext();
+  if (ctx.state === 'suspended') void ctx.resume();
+  return ctx;
+}
+
+function playSynthNotes(notes: [number, number][], type: OscillatorType = 'triangle') {
   try {
-    ctx ??= new AudioContext();
-    if (ctx.state === 'suspended') void ctx.resume();
-    let t = ctx.currentTime + 0.01;
-    for (const [freq, dur] of SYNTH[name]) {
-      if (freq > 0) tone(ctx, freq, t, dur);
+    const c = audio();
+    let t = c.currentTime + 0.01;
+    for (const [freq, dur] of notes) {
+      if (freq > 0) tone(c, freq, t, dur, type);
       t += dur;
     }
   } catch {
@@ -99,13 +134,49 @@ function playSynth(name: SoundName) {
   }
 }
 
-function tone(ctx: AudioContext, freq: number, start: number, dur: number) {
+/** もぐもぐ: 「はむっ」と かぶりつく音を3回 → 「おいしい♪」と2音上がる */
+function playMunch() {
+  try {
+    const c = audio();
+    let t = c.currentTime + 0.01;
+    for (const [hi, lo] of [[420, 140], [380, 130], [460, 150]]) {
+      chomp(c, hi, lo, t);
+      t += 0.13;
+    }
+    t += 0.05;
+    tone(c, 784, t, 0.1, 'sine');
+    tone(c, 1175, t + 0.1, 0.22, 'sine');
+    tone(c, 1568, t + 0.1, 0.22, 'triangle', 0.06); // キラッと重ねる
+  } catch {
+    // 何もしない
+  }
+}
+
+/** 高い音から低い音へ一気に下がる、短い「はむっ」 */
+function chomp(c: AudioContext, hi: number, lo: number, start: number) {
+  const osc = c.createOscillator();
+  const filter = c.createBiquadFilter();
+  const gain = c.createGain();
+  osc.type = 'square';
+  osc.frequency.setValueAtTime(hi, start);
+  osc.frequency.exponentialRampToValueAtTime(lo, start + 0.08);
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(1400, start);
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(0.16, start + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.09);
+  osc.connect(filter).connect(gain).connect(c.destination);
+  osc.start(start);
+  osc.stop(start + 0.1);
+}
+
+function tone(ctx: AudioContext, freq: number, start: number, dur: number, type: OscillatorType = 'triangle', vol = 0.18) {
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
-  osc.type = 'triangle';
+  osc.type = type;
   osc.frequency.setValueAtTime(freq, start);
   gain.gain.setValueAtTime(0.0001, start);
-  gain.gain.exponentialRampToValueAtTime(0.18, start + 0.015);
+  gain.gain.exponentialRampToValueAtTime(vol, start + 0.015);
   gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
   osc.connect(gain).connect(ctx.destination);
   osc.start(start);
