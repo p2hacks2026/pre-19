@@ -1,44 +1,30 @@
 // =============================================================
-// RoutineTab.tsx  ルーティン＋習慣タブ
-// 上で「ルーティン｜習慣」を切り替える
+// RoutineTab.tsx  ルーティンタブ
+// 12/11: 習慣（＋／−）はUI案にないので作らない
 //
 // ルーティン（Figma「画面案 v3実験」の毎週のスケジュール）:
 //   毎週くりかえすスケジュールを曜日ごとに組む。上の曜日を押すとその曜日の一覧（件数つき）
 //   行は時刻つき（早い順）。行を押すと編集。点線の枠か「〇曜にルーティンを追加」で追加
 //   「他の曜日からコピー」で、別の曜日の内容をこの曜日にも入れる
 //   達成の記録はホームの「タスク」シート（ルーティン）から
-// 習慣: いい習慣は＋、やめたい習慣は−（−は記録だけ。キャラは責めない）
 // =============================================================
 
 import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
 import { Icon } from '../components/icons';
-import { Choice, Empty, Field, inputClass, MainButton, Segmented, Sheet, SizePicker, TagChip, TagPicker, TimeField } from '../components/ui';
+import { Field, inputClass, MainButton, Sheet, TagChip, TagPicker, TimeField } from '../components/ui';
 import { CONFIG } from '../game/config';
 import { timeKey, WEEKDAYS, weekdayOf } from '../game/date';
 import * as Rules from '../game/rules';
 import type { GameState, Routine } from '../game/types';
 import { act, useGame } from '../store';
 
-type Mode = 'routine' | 'habit';
 const WEEK = [1, 2, 3, 4, 5, 6, 0]; // 月曜はじまり
 
 export function RoutineTab() {
-  const [mode, setMode] = useState<Mode>('routine');
   return (
     <div className="px-5 pt-[calc(env(safe-area-inset-top)+16px)]">
-      <div className="mb-5">
-        <Segmented
-          id="routine-mode"
-          value={mode}
-          onChange={setMode}
-          options={[
-            { value: 'routine', label: 'ルーティン' },
-            { value: 'habit', label: '習慣' },
-          ]}
-        />
-      </div>
-      {mode === 'routine' ? <Routines /> : <Habits />}
+      <Routines />
     </div>
   );
 }
@@ -183,7 +169,6 @@ function RoutineForm({ routine, wd, onDone }: { routine: Routine | null; wd: num
   const [name, setName] = useState(routine?.name ?? '');
   const [days, setDays] = useState<number[]>(routine?.days ?? [wd]);
   const [tag, setTag] = useState(routine?.tag ?? CONFIG.TAGS[0]);
-  const [size, setSize] = useState(routine?.size ?? 's');
   const [time, setTime] = useState(routine?.time ?? '');
 
   const toggle = (d: number) => setDays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d].sort()));
@@ -194,7 +179,7 @@ function RoutineForm({ routine, wd, onDone }: { routine: Routine | null; wd: num
       onSubmit={(e) => {
         e.preventDefault();
         if (!name.trim() || !days.length) return;
-        const input = { name: name.trim(), days, tag, size, time: time || null };
+        const input = { name: name.trim(), days, tag, time: time || null };
         act((s) => {
           if (routine) Rules.updateRoutine(s, routine.id, input);
           else Rules.addRoutine(s, input);
@@ -242,9 +227,6 @@ function RoutineForm({ routine, wd, onDone }: { routine: Routine | null; wd: num
         </div>
         <TimeField value={time} onChange={setTime} />
       </Field>
-      <Field label="驚きレベル">
-        <SizePicker value={size} onChange={setSize} />
-      </Field>
       <MainButton type="submit" className="w-full" disabled={!name.trim() || !days.length}>
         {routine ? '保存する' : '追加する'}
       </MainButton>
@@ -261,102 +243,6 @@ function RoutineForm({ routine, wd, onDone }: { routine: Routine | null; wd: num
           このルーティンを削除
         </button>
       )}
-    </form>
-  );
-}
-
-// ---------- 習慣 ----------
-
-function Habits() {
-  const state = useGame();
-  const today = Rules.today(state);
-  const log = state.habitLog[today] ?? {};
-  const [adding, setAdding] = useState(false);
-
-  return (
-    <>
-      <h1 className="mb-1 text-[22px] font-black">習慣</h1>
-      <p className="mb-4 text-sm text-sub">
-        いい習慣は「＋」（1回 +{CONFIG.HABIT_PLUS_BP}BP）、やめたい習慣は「−」で記録。−を押してもキャラは責めません。
-      </p>
-      {state.habits.length ? (
-        <ul className="space-y-2.5">
-          {state.habits.map((h) => {
-            const rec = log[h.id] ?? { plus: 0, minus: 0 };
-            const good = h.type === 'good';
-            return (
-              <li key={h.id} className="flex items-center gap-3 rounded-[32px] border border-line bg-card py-2.5 pr-3 pl-2.5 shadow-[0_2px_4px_rgb(31_41_69/0.08)]">
-                <button
-                  type="button"
-                  aria-label={`「${h.name}」を${good ? '＋' : '−'}1`}
-                  onClick={(e) => {
-                    const rect = e.currentTarget.getBoundingClientRect();
-                    act((s) => Rules.countHabit(s, h.id, good ? 'plus' : 'minus'), rect);
-                  }}
-                  className={`grid size-11 shrink-0 place-items-center rounded-full text-2xl font-black transition-transform active:scale-90 ${
-                    good ? 'bg-lime text-ink' : 'bg-line2 text-ink2'
-                  }`}
-                >
-                  {good ? '＋' : '−'}
-                </button>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-[15px] font-bold">{h.name}</div>
-                  <div className="text-[11px] text-mute">{good ? 'いい習慣' : 'やめたい習慣'}・今日</div>
-                </div>
-                <motion.span key={good ? rec.plus : rec.minus} initial={{ scale: 1.4 }} animate={{ scale: 1 }} className="tabular text-xl font-black">
-                  {good ? rec.plus : rec.minus}
-                  <span className="text-xs text-sub">回</span>
-                </motion.span>
-                <button
-                  type="button"
-                  aria-label={`「${h.name}」を削除`}
-                  onClick={() => confirm(`「${h.name}」を削除しますか？`) && act((s) => Rules.deleteHabit(s, h.id))}
-                  className="grid size-8 place-items-center rounded-full text-mute hover:bg-bg"
-                >
-                  <Icon name="x" className="size-4" />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <Empty>習慣はまだありません</Empty>
-      )}
-      <MainButton className="mt-6 flex w-full items-center justify-center gap-1.5" onClick={() => setAdding(true)}>
-        <Icon name="plus" className="size-5" strokeWidth={2.6} />
-        習慣を追加
-      </MainButton>
-      <Sheet open={adding} onClose={() => setAdding(false)} title="習慣を追加">
-        {adding && <HabitForm onDone={() => setAdding(false)} />}
-      </Sheet>
-    </>
-  );
-}
-
-function HabitForm({ onDone }: { onDone: () => void }) {
-  const [name, setName] = useState('');
-  const [type, setType] = useState<'good' | 'bad'>('good');
-  return (
-    <form
-      className="space-y-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!name.trim()) return;
-        act((s) => {
-          Rules.addHabit(s, { name: name.trim(), type });
-        });
-        onDone();
-      }}
-    >
-      <Field label="内容">
-        <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} placeholder="例：水を飲む／夜ふかし" maxLength={40} autoFocus required />
-      </Field>
-      <Field label="種類">
-        <Choice options={['good', 'bad'] as const} value={type} onChange={setType} render={(t) => (t === 'good' ? '＋ いい習慣' : '− やめたい習慣')} />
-      </Field>
-      <MainButton type="submit" className="w-full" disabled={!name.trim()}>
-        追加する
-      </MainButton>
     </form>
   );
 }

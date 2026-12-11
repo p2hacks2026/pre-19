@@ -11,7 +11,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
 import { Icon } from '../components/icons';
 import { ItemRow } from '../components/ItemRow';
-import { Choice, Empty, Fab, Field, inputClass, MainButton, Sheet, SizePicker, TagPicker, TimeField } from '../components/ui';
+import { Choice, Empty, Fab, Field, inputClass, MainButton, Sheet, TagPicker, TimeField } from '../components/ui';
 import { CONFIG } from '../game/config';
 import { addDays, daysBetween, formatDate, parseDate, WEEKDAYS } from '../game/date';
 import * as Rules from '../game/rules';
@@ -313,7 +313,6 @@ export function TaskForm({ task, today, onDone }: { task: Task | null; today: st
   const [date, setDate] = useState(task?.due && initialChoice === '日付をえらぶ' ? task.due : addDays(today, 2));
   const [time, setTime] = useState(task?.time ?? '');
   const [tag, setTag] = useState(task?.tag ?? CONFIG.TAGS[0]);
-  const [size, setSize] = useState(task?.size ?? 'm');
 
   const due = choice === '今日' ? today : choice === '明日' ? tomorrow : choice === '日付をえらぶ' ? date : null;
 
@@ -323,7 +322,7 @@ export function TaskForm({ task, today, onDone }: { task: Task | null; today: st
       onSubmit={(e) => {
         e.preventDefault();
         if (!name.trim()) return;
-        const input = { name: name.trim(), due, tag, size, time: due && time ? time : null };
+        const input = { name: name.trim(), due, tag, time: due && time ? time : null };
         act((s) => {
           if (task) Rules.updateTask(s, task.id, input);
           else Rules.addTask(s, input);
@@ -351,9 +350,6 @@ export function TaskForm({ task, today, onDone }: { task: Task | null; today: st
           <input type="date" className={inputClass} value={date} min={today} onChange={(e) => e.target.value && setDate(e.target.value)} />
         )}
         {due && <TimeField value={time} onChange={setTime} />}
-      </Field>
-      <Field label="驚きレベル（終わらせたときのキャラの驚き方とBP）">
-        <SizePicker value={size} onChange={setSize} />
       </Field>
       <MainButton type="submit" className="w-full" disabled={!name.trim()}>
         {task ? '保存する' : '追加する'}

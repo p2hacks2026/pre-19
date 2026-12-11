@@ -4,8 +4,23 @@
 // データはその端末・そのブラウザにだけ残る。
 // =============================================================
 
+import { CONFIG } from './config';
 import { createInitialState } from './rules';
-import type { GameState } from './types';
+import type { Chara, GameState } from './types';
+
+// 12/11 までの仮のキャラ → Figma「キャラデザまとめ」のキャラ
+const OLD_KINDS: Record<string, string> = { pomu: 'mochidora', tsunorin: 'tsunokko' };
+
+/** 前の形で保存されたデータを、いまの形にそろえる */
+function migrate(state: GameState) {
+  const fix = (c: Chara) => {
+    c.kind = OLD_KINDS[c.kind] ?? c.kind;
+    if (!CONFIG.CHARA_KINDS.some((k) => k.id === c.kind)) c.kind = CONFIG.CHARA_KINDS[0].id;
+    c.affection ??= CONFIG.AFFECTION_START;
+  };
+  fix(state.chara);
+  state.history.forEach(fix);
+}
 
 const STORAGE_KEY = 'bikkuri-todo';
 
@@ -16,7 +31,9 @@ export function loadState(): GameState {
     if (!text) return createInitialState();
     // あとから増えた項目は、最初のデータの値で埋める
     const saved = JSON.parse(text);
-    return { ...createInitialState(), ...saved, version: 2, settings: { sound: true, ...saved.settings } };
+    const state: GameState = { ...createInitialState(), ...saved, version: 2, settings: { sound: true, ...saved.settings } };
+    migrate(state);
+    return state;
   } catch (e) {
     console.warn('データを読めませんでした', e);
     return createInitialState();

@@ -1,12 +1,13 @@
 // =============================================================
 // rules.ts  ゲームのルール（画面には関係しない部分）
-// BP・エサ・Lv・卵・1日の判定・サボったときのペナルティ。
+// BP・成長（BPを使ってLv）・卵・1日の判定・親密度。
+// 12/11 決定: サボってもLvは下げない（退化もしない）。かわりに親密度が下がり、0で愛想をつかしていなくなる。
 //
 // どの関数も「state を書き換えて、起きたこと（GameEvent）の配列を返す」。
 // state は直接書き換えるので、画面側（store.ts）はコピーを渡してから呼ぶ。
 // =============================================================
 
-import { CONFIG, type Size, type Stage } from './config';
+import { CONFIG, type Stage } from './config';
 import { addDays, toDateStr, weekdayOf, type DateStr } from './date';
 import type { Chara, DayItem, GameEvent, GameState, Status } from './types';
 
@@ -24,8 +25,6 @@ export function createInitialState(now = new Date()): GameState {
     tasks: [],
     routines: [],
     routineLog: {},
-    habits: [],
-    habitLog: {},
     days: {},
     bonusGiven: {},
     bp: 0,
@@ -39,7 +38,7 @@ export function createInitialState(now = new Date()): GameState {
   };
 }
 
-/** 新しい卵。種類はランダム（仮） */
+/** 新しい卵。種類はランダム（ルーレットの演出で見せる） */
 export function newEgg(dateStr: DateStr, random = Math.random): Chara {
   const kinds = CONFIG.CHARA_KINDS;
   return {
@@ -51,6 +50,7 @@ export function newEgg(dateStr: DateStr, random = Math.random): Chara {
     lv: 0,
     exp: 0,
     maxLv: 0,
+    affection: CONFIG.AFFECTION_START,
     born: dateStr,
   };
 }
@@ -70,11 +70,11 @@ export function charaName(chara: Chara): string {
   return chara.name || kindOf(chara).name;
 }
 
-/** いまの姿の段階 */
-export function stageOf(chara: Pick<Chara, 'hatched' | 'lv' | 'maxLv'>): Stage {
+/** いまの姿の段階（Lvは下がらないので、もどることはない） */
+export function stageOf(chara: Pick<Chara, 'hatched' | 'lv'>): Stage {
   const stages = CONFIG.STAGES;
   if (!chara.hatched) return stages[0];
-  const lv = CONFIG.STAGE_GOES_BACK ? chara.lv : chara.maxLv;
+  const lv = chara.lv;
   let stage = stages[1];
   for (const s of stages.slice(1)) {
     if (lv >= s.minLv) stage = s;
@@ -92,7 +92,7 @@ export function itemsForDay(state: GameState, dateStr: DateStr): DayItem[] {
 
   for (const r of state.routines) {
     if (!r.days.includes(weekday)) continue;
-    items.push({ type: 'routine', id: r.id, name: r.name, tag: r.tag, size: r.size, status: log[r.id] ?? 'todo' });
+    items.push({ type: 'routine', id: r.id, name: r.name, tag: r.tag, status: log[r.id] ?? 'todo' });
   }
 
   for (const t of state.tasks) {
@@ -103,7 +103,7 @@ export function itemsForDay(state: GameState, dateStr: DateStr): DayItem[] {
     let status: Status = 'todo';
     if (t.status === 'done' && t.doneDate === dateStr) status = 'done';
     if (t.status === 'failed' && t.failedDate === dateStr) status = 'failed';
-    items.push({ type: 'task', id: t.id, name: t.name, tag: t.tag, size: t.size, due: t.due, status });
+    items.push({ type: 'task', id: t.id, name: t.name, tag: t.tag, due: t.due, status });
   }
   return items;
 }
@@ -114,7 +114,6 @@ export interface TaskInput {
   name: string;
   due: DateStr | null;
   tag: string;
-  size: Size;
   time?: string | null;
 }
 
@@ -137,7 +136,6 @@ export interface RoutineInput {
   name: string;
   days: number[];
   tag: string;
-  size: Size;
   time?: string | null;
 }
 
@@ -156,16 +154,6 @@ export function deleteRoutine(state: GameState, id: string) {
   state.routines = state.routines.filter((r) => r.id !== id);
 }
 
-export function addHabit(state: GameState, input: { name: string; type: 'good' | 'bad' }) {
-  const habit = { id: newId(), ...input };
-  state.habits.push(habit);
-  return habit;
-}
-
-export function deleteHabit(state: GameState, id: string) {
-  state.habits = state.habits.filter((h) => h.id !== id);
-}
-
 // ---------- 達成・できなかった ----------
 
 /**
@@ -180,7 +168,6 @@ export function setStatus(
 ): GameEvent[] {
   const day = today(state, now);
   const events: GameEvent[] = [];
-  const size = sizeOf(state, item);
   const before = statusOf(state, item, day);
   if (before === status) return events;
 
@@ -198,12 +185,12 @@ export function setStatus(
 
   // BPの出し入れ
   if (status === 'done') {
-    state.bp += CONFIG.BP_BY_SIZE[size];
+    state.bp += CONFIG.BP_PER_ITEM;
     state.totalDone += 1;
-    events.push({ type: 'done', size, bp: CONFIG.BP_BY_SIZE[size] });
+    events.push({ type: 'done', bp: CONFIG.BP_PER_ITEM });
   } else if (before === 'done') {
     // 達成を取り消したら、もらったBPを返す（0より下にはしない）
-    state.bp = Math.max(0, state.bp - CONFIG.BP_BY_SIZE[size]);
+    state.bp = Math.max(0, state.bp - CONFIG.BP_PER_ITEM);
     state.totalDone = Math.max(0, state.totalDone - 1);
   }
   if (status === 'failed') events.push({ type: 'failed' });
@@ -219,21 +206,7 @@ export function setStatus(
   return events;
 }
 
-// ---------- 習慣（＋／−） ----------
-
-export function countHabit(state: GameState, habitId: string, which: 'plus' | 'minus', now = new Date()): GameEvent[] {
-  const day = today(state, now);
-  const log = (state.habitLog[day] ??= {});
-  const rec = (log[habitId] ??= { plus: 0, minus: 0 });
-  rec[which] += 1;
-  if (which === 'plus') {
-    state.bp += CONFIG.HABIT_PLUS_BP;
-    return [{ type: 'habitPlus', bp: CONFIG.HABIT_PLUS_BP }];
-  }
-  return [{ type: 'habitMinus' }];
-}
-
-// ---------- エサ ----------
+// ---------- 成長（BPを使ってLvを上げる） ----------
 
 export function feed(state: GameState, amount: number): GameEvent[] {
   const chara = state.chara;
@@ -302,13 +275,14 @@ export function closeDay(state: GameState, dateStr: DateStr): GameEvent[] {
     if (!chara.hatched) {
       chara.eggDays += 1;
       if (chara.eggDays >= CONFIG.EGG_DAYS) {
-        Object.assign(chara, { hatched: true, lv: 1, maxLv: 1, exp: 0 });
+        Object.assign(chara, { hatched: true, lv: 1, maxLv: 1, exp: 0, affection: CONFIG.AFFECTION_START });
         events.push({ type: 'hatch', date: dateStr });
       } else {
         events.push({ type: 'eggCrack', eggDays: chara.eggDays, date: dateStr });
       }
     } else {
-      events.push({ type: 'dayClear', date: dateStr });
+      chara.affection = Math.min(CONFIG.AFFECTION_MAX, chara.affection + CONFIG.AFFECTION_UP);
+      events.push({ type: 'dayClear', date: dateStr, affection: chara.affection });
     }
     return events;
   }
@@ -325,29 +299,21 @@ export function closeDay(state: GameState, dateStr: DateStr): GameEvent[] {
     return events;
   }
 
-  const stageBefore = stageOf(chara).id;
-  const drop = unfinished * CONFIG.PENALTY_PER_TASK * state.skipStreak;
-  chara.lv -= drop;
-  events.push({ type: 'lvDown', drop, unfinished, skipStreak: state.skipStreak, date: dateStr });
+  // うまれたあとは Lv は下げず、親密度が下がる（残した数が多いほど大きく下がる）
+  const drop = CONFIG.AFFECTION_DOWN_BASE + CONFIG.AFFECTION_DOWN_PER_ITEM * unfinished;
+  chara.affection = Math.max(0, chara.affection - drop);
+  events.push({ type: 'affectionDown', drop, unfinished, affection: chara.affection, date: dateStr });
 
-  if (chara.lv <= 0) {
-    // Lvが0以下になったら死んで、新しい卵から
-    state.history.push({ ...chara, lv: 0, end: 'died', endDate: dateStr });
-    events.push({ type: 'died', name: charaName(chara), date: dateStr });
+  if (chara.affection <= 0) {
+    // 親密度が0になったら、愛想をつかしていなくなる → 新しい卵から
+    state.history.push({ ...chara, end: 'left', endDate: dateStr });
+    events.push({ type: 'left', name: charaName(chara), date: dateStr });
     state.chara = newEgg(addDays(dateStr, 1));
-    return events;
   }
-  const stageAfter = stageOf(chara);
-  if (stageAfter.id !== stageBefore) events.push({ type: 'devolve', stage: stageAfter });
   return events;
 }
 
 // ---------- 中で使う道具 ----------
-
-function sizeOf(state: GameState, item: { type: 'task' | 'routine'; id: string }): Size {
-  const list = item.type === 'task' ? state.tasks : state.routines;
-  return list.find((x) => x.id === item.id)?.size ?? 'm';
-}
 
 function statusOf(state: GameState, item: { type: 'task' | 'routine'; id: string }, day: DateStr): Status {
   if (item.type === 'task') return state.tasks.find((x) => x.id === item.id)?.status ?? 'todo';

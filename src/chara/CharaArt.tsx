@@ -1,11 +1,13 @@
 // =============================================================
 // CharaArt.tsx  キャラの絵
 //
-// public/images/chara/<種類>/<段階>-<表情>.png があれば、その絵を出す。
-// 絵がないあいだは、下の SVG（仮の絵）を出す。
-//   種類: mochikko / pomu / tsunorin（config.ts の CHARA_KINDS）
-//   段階: egg / baby / adult / final
+// 絵は Figma「キャラデザまとめ（5キャラ・進化）」から書き出したもの。
+//   卵:     public/images/chara/<種類>/egg-<ひびの数 0〜2>.png
+//   うまれたあと: public/images/chara/<種類>/<段階>-<表情>.png
+//   種類: mochidora / cookie / mokumoku / mochikko / tsunokko（config.ts の CHARA_KINDS）
+//   段階: baby（幼体）/ adult（成体）/ final（最終形態）
 //   表情: normal（ふつう）/ surprised（びっくり）/ sad（がっかり）
+// 絵が見つからないときは、下の SVG（仮の絵）を出す。
 // =============================================================
 
 import { useState } from 'react';
@@ -17,10 +19,15 @@ export type Face = 'normal' | 'surprised' | 'sad';
 
 const missing = new Set<string>(); // 見つからなかった絵（何度も読みに行かない）
 
+export function charaSrc(kindId: string, stageId: StageId, face: Face, eggDays = 0) {
+  const file = stageId === 'egg' ? `egg-${Math.min(Math.max(eggDays, 0), CONFIG.EGG_DAYS - 1)}` : `${stageId}-${face}`;
+  return `${import.meta.env.BASE_URL}images/chara/${kindId}/${file}.png`;
+}
+
 export function CharaArt({ chara, face = 'normal', className = '' }: { chara: Chara; face?: Face; className?: string }) {
   const kind = kindOf(chara);
   const stage = stageOf(chara);
-  const src = `${import.meta.env.BASE_URL}images/chara/${kind.id}/${stage.id}-${face}.png`;
+  const src = charaSrc(kind.id, stage.id, face, chara.eggDays);
   const [, rerender] = useState(0);
 
   return (
@@ -30,7 +37,7 @@ export function CharaArt({ chara, face = 'normal', className = '' }: { chara: Ch
       ) : (
         <img
           src={src}
-          alt={`${kind.name}（${stage.name}）`}
+          alt={stage.id === 'egg' ? 'ふしぎな卵' : `${kind.name}（${stage.name}）`}
           className="size-full object-contain"
           draggable={false}
           onError={() => {

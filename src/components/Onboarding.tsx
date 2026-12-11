@@ -1,12 +1,13 @@
 // =============================================================
 // Onboarding.tsx  はじめて開いたときだけ出る説明（Figma「画面案 v3実験」のはじめて①〜③）
-//   ① 卵がとどく → ② 3日チャレンジ（さいしょのタスクを入れる）→ ③ さあ、はじめよう
+//   ① 卵がとどく（ルーレットで卵がえらばれる）→ ② 3日チャレンジ（さいしょのタスクを入れる）→ ③ さあ、はじめよう
 // 見たかどうかは localStorage に別に残す（ゲームのデータとは分ける）
 // =============================================================
 
 import { AnimatePresence, motion } from 'motion/react';
 import { useState, type ReactNode } from 'react';
 import { CharaArt } from '../chara/CharaArt';
+import { EggReel } from '../chara/EggRoulette';
 import { CONFIG } from '../game/config';
 import * as Rules from '../game/rules';
 import { useGame } from '../store';
@@ -44,6 +45,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const state = useGame();
   const [step, setStep] = useState(0);
   const [adding, setAdding] = useState(false);
+  const [landed, setLanded] = useState(false);
   const today = Rules.today(state);
   const egg = state.chara;
 
@@ -61,14 +63,19 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           {step === 0 && (
             <SceneStep
               art={
-                <div className="relative">
-                  <Sparkle className="top-2 -left-6" />
-                  <Sparkle className="top-10 -right-8" />
-                  <Sparkle className="-top-6 right-2" />
-                  <CharaArt chara={egg} className="w-[150px]" />
-                </div>
+                landed ? (
+                  <div className="relative">
+                    <Sparkle className="top-2 -left-6" />
+                    <Sparkle className="top-10 -right-8" />
+                    <Sparkle className="-top-6 right-2" />
+                    <CharaArt chara={egg} className="w-[150px]" />
+                  </div>
+                ) : (
+                  <EggReel kind={egg.kind} onLanded={() => setLanded(true)} className="rounded-[28px] bg-white/40" />
+                )
               }
-              title="卵がとどいたよ！"
+              title={landed ? `${Rules.kindOf(egg).egg}がとどいたよ！` : 'どの卵が とどくかな…？'}
+              disabled={!landed}
               text={
                 <>
                   この卵は、あなたががんばると育ちます。
@@ -105,7 +112,9 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                 <p className="mt-1 text-ink2">
                   卵が割れて、新しい卵からやり直し。
                   <br />
-                  うまれたあとは、サボるとLvが下がるよ。
+                  うまれたあとも、サボると親密度が下がって、
+                  <br />
+                  何日もつづくと愛想をつかして いなくなっちゃう。
                 </p>
               </div>
               <div className="mt-auto pt-6">
@@ -185,6 +194,7 @@ function SceneStep({
   step,
   button,
   onNext,
+  disabled,
 }: {
   art: ReactNode;
   title: string;
@@ -193,6 +203,7 @@ function SceneStep({
   step: number;
   button: string;
   onNext: () => void;
+  disabled?: boolean;
 }) {
   return (
     <div className="flex flex-1 flex-col bg-[#cdebc2]">
@@ -205,7 +216,7 @@ function SceneStep({
         <p className="mt-2 text-[13px] leading-relaxed text-sub">{text}</p>
         {chips && <div className="mt-4">{chips}</div>}
         <Dots step={step} className="mt-5" />
-        <MainButton tone="blue" className="mt-4 w-full" onClick={onNext}>
+        <MainButton tone="blue" className="mt-4 w-full" onClick={onNext} disabled={disabled}>
           {button}
         </MainButton>
       </div>

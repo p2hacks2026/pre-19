@@ -3,7 +3,7 @@
 // localStorage にはこの GameState を丸ごと1つ保存する
 // =============================================================
 
-import type { Size, Stage } from './config';
+import type { Stage } from './config';
 import type { DateStr } from './date';
 
 export type Status = 'todo' | 'done' | 'failed';
@@ -13,7 +13,6 @@ export interface Task {
   name: string;
   due: DateStr | null; // 期限（なくてもいい）
   tag: string;
-  size: Size; // 驚きレベル
   time?: string | null; // 時間（"18:00" など。なくてもいい）
   status: Status;
   doneDate: DateStr | null;
@@ -25,14 +24,7 @@ export interface Routine {
   name: string;
   days: number[]; // やる曜日（0=日 … 6=土）
   tag: string;
-  size: Size;
   time?: string | null; // 時間（"7:00" など。なくてもいい）
-}
-
-export interface Habit {
-  id: string;
-  name: string;
-  type: 'good' | 'bad'; // good = ＋を押す習慣 / bad = −を押す（やめたい）習慣
 }
 
 export interface Chara {
@@ -44,11 +36,12 @@ export interface Chara {
   lv: number;
   exp: number;
   maxLv: number;
+  affection: number; // 親密度（0になると愛想をつかしていなくなる）
   born: DateStr;
 }
 
 export interface PastChara extends Chara {
-  end: 'eggBroken' | 'died';
+  end: 'eggBroken' | 'left' | 'died'; // died は前のルール（Lvダウン）のときの記録
   endDate: DateStr;
 }
 
@@ -59,8 +52,6 @@ export interface GameState {
   tasks: Task[];
   routines: Routine[];
   routineLog: Record<DateStr, Record<string, Exclude<Status, 'todo'>>>;
-  habits: Habit[];
-  habitLog: Record<DateStr, Record<string, { plus: number; minus: number }>>;
   days: Record<DateStr, { total: number; done: number }>; // カレンダー用の記録
   bonusGiven: Record<DateStr, boolean>; // 全部達成ボーナスをもらった日
   bp: number;
@@ -69,7 +60,7 @@ export interface GameState {
   skipStreak: number; // 連続でサボった日数
   totalDone: number; // これまでに達成した数
   chara: Chara;
-  history: PastChara[]; // これまで育てたキャラ（死んだキャラ・割れた卵）
+  history: PastChara[]; // これまで育てたキャラ（いなくなったキャラ・割れた卵）
   settings: { sound: boolean; userName?: string };
 }
 
@@ -79,7 +70,6 @@ export interface DayItem {
   id: string;
   name: string;
   tag: string;
-  size: Size;
   due?: DateStr | null;
   status: Status;
 }
@@ -89,21 +79,18 @@ export interface DayItem {
  * 画面側はこれを見て、キャラのセリフや動きを決める。
  */
 export type GameEvent =
-  | { type: 'done'; size: Size; bp: number }
+  | { type: 'done'; bp: number }
   | { type: 'failed' }
   | { type: 'allDone'; bp: number }
-  | { type: 'habitPlus'; bp: number }
-  | { type: 'habitMinus' }
   | { type: 'fed'; amount: number }
   | { type: 'levelUp'; lv: number }
   | { type: 'evolve'; stage: Stage }
-  | { type: 'devolve'; stage: Stage }
   | { type: 'cantFeedEgg' }
   | { type: 'noBp' }
   | { type: 'eggCrack'; eggDays: number; date: DateStr }
   | { type: 'hatch'; date: DateStr }
-  | { type: 'dayClear'; date: DateStr }
+  | { type: 'dayClear'; date: DateStr; affection: number }
   | { type: 'eggBroken'; unfinished: number; date: DateStr }
-  | { type: 'lvDown'; drop: number; unfinished: number; skipStreak: number; date: DateStr }
-  | { type: 'died'; name: string; date: DateStr }
+  | { type: 'affectionDown'; drop: number; unfinished: number; affection: number; date: DateStr }
+  | { type: 'left'; name: string; date: DateStr }
   | { type: 'talk' };

@@ -12,31 +12,30 @@ function fresh(): GameState {
   return R.createInitialState(NOW);
 }
 
-/** 毎日やるルーティンを1つ置いて、n日間ぜんぶ達成して日付を進める */
+/** n日間、毎日のルーティンをぜんぶ達成して日付を進める */
 function clearDays(s: GameState, n: number) {
   for (let i = 0; i < n; i++) {
-    const r = s.routines[0];
-    R.setStatus(s, { type: 'routine', id: r.id }, 'done', NOW);
+    for (const r of s.routines) R.setStatus(s, { type: 'routine', id: r.id }, 'done', NOW);
     s.dayOffset += 1;
     R.advanceTo(s, R.today(s, NOW));
   }
 }
 
 describe('達成とBP', () => {
-  it('驚きレベルに合わせてBPがもらえ、全部終わるとボーナス', () => {
+  it('1つ終わるごとに同じBPがもらえ、全部終わるとボーナス', () => {
     const s = fresh();
-    const a = R.addTask(s, { name: 'レポート', due: DAY0, tag: '勉強', size: 'l' });
-    const b = R.addTask(s, { name: '洗濯', due: DAY0, tag: '生活', size: 's' });
+    const a = R.addTask(s, { name: 'レポート', due: DAY0, tag: '勉強' });
+    const b = R.addTask(s, { name: '洗濯', due: DAY0, tag: '生活' });
     R.setStatus(s, { type: 'task', id: a.id }, 'done', NOW);
-    expect(s.bp).toBe(CONFIG.BP_BY_SIZE.l);
+    expect(s.bp).toBe(CONFIG.BP_PER_ITEM);
     const ev = R.setStatus(s, { type: 'task', id: b.id }, 'done', NOW);
     expect(ev.map((e) => e.type)).toEqual(['done', 'allDone']);
-    expect(s.bp).toBe(CONFIG.BP_BY_SIZE.l + CONFIG.BP_BY_SIZE.s + CONFIG.ALL_DONE_BONUS);
+    expect(s.bp).toBe(CONFIG.BP_PER_ITEM * 2 + CONFIG.ALL_DONE_BONUS);
   });
 
   it('達成を取り消すとBPが戻る', () => {
     const s = fresh();
-    const a = R.addTask(s, { name: 'a', due: null, tag: '勉強', size: 'm' });
+    const a = R.addTask(s, { name: 'a', due: null, tag: '勉強' });
     R.setStatus(s, { type: 'task', id: a.id }, 'done', NOW);
     R.setStatus(s, { type: 'task', id: a.id }, 'todo', NOW);
     expect(s.bp).toBe(0);
@@ -47,7 +46,7 @@ describe('達成とBP', () => {
 describe('卵と孵化', () => {
   it('全部達成が3日続くと孵化してLv1', () => {
     const s = fresh();
-    R.addRoutine(s, { name: '歯みがき', days: [0, 1, 2, 3, 4, 5, 6], tag: '生活', size: 's' });
+    R.addRoutine(s, { name: '歯みがき', days: [0, 1, 2, 3, 4, 5, 6], tag: '生活' });
     clearDays(s, 2);
     expect(s.chara.hatched).toBe(false);
     expect(s.chara.eggDays).toBe(2);
@@ -59,7 +58,7 @@ describe('卵と孵化', () => {
 
   it('卵の間にサボると割れて新しい卵になる', () => {
     const s = fresh();
-    R.addRoutine(s, { name: '歯みがき', days: [0, 1, 2, 3, 4, 5, 6], tag: '生活', size: 's' });
+    R.addRoutine(s, { name: '歯みがき', days: [0, 1, 2, 3, 4, 5, 6], tag: '生活' });
     s.dayOffset = 1;
     const ev = R.advanceTo(s, R.today(s, NOW));
     expect(ev.map((e) => e.type)).toEqual(['eggBroken']);
@@ -76,17 +75,25 @@ describe('卵と孵化', () => {
   });
 });
 
-describe('エサとLv', () => {
-  it('BPをあげるとEXPになり、たまるとLvが上がる。Lv10で成体', () => {
+describe('成長（BP → Lv → 姿）', () => {
+  it('BPを使うとたまっていき、Lvが上がる。区切りのLvで成体', () => {
+    const adultLv = CONFIG.STAGES.find((x) => x.id === 'adult')!.minLv;
     const s = fresh();
-    Object.assign(s.chara, { hatched: true, lv: 9, maxLv: 9, exp: 80 });
+    Object.assign(s.chara, { hatched: true, lv: adultLv - 1, maxLv: adultLv - 1, exp: 80 });
     s.bp = 100;
     const ev = R.feed(s, 40);
     expect(ev.map((e) => e.type)).toEqual(['fed', 'levelUp', 'evolve']);
-    expect(s.chara.lv).toBe(10);
+    expect(s.chara.lv).toBe(adultLv);
     expect(s.chara.exp).toBe(20);
     expect(s.bp).toBe(60);
     expect(R.stageOf(s.chara).id).toBe('adult');
+  });
+
+  it('段階は 卵 → 幼体 → 成体 → 最終形態', () => {
+    expect(CONFIG.STAGES.map((x) => x.name)).toEqual(['卵', '幼体', '成体', '最終形態']);
+    const final = CONFIG.STAGES[3].minLv;
+    expect(R.stageOf({ hatched: true, lv: final }).id).toBe('final');
+    expect(R.stageOf({ hatched: false, lv: 0 }).id).toBe('egg');
   });
 
   it('卵はエサを食べない。BPがないときもあげられない', () => {
@@ -99,60 +106,65 @@ describe('エサとLv', () => {
   });
 });
 
-describe('サボったとき', () => {
+describe('サボったとき（親密度）', () => {
   function hatched(lv: number) {
     const s = fresh();
-    Object.assign(s.chara, { hatched: true, lv, maxLv: lv });
-    s.routines.push({ id: 'r1', name: 'a', days: [0, 1, 2, 3, 4, 5, 6], tag: '生活', size: 'm' });
-    s.routines.push({ id: 'r2', name: 'b', days: [0, 1, 2, 3, 4, 5, 6], tag: '生活', size: 'm' });
+    Object.assign(s.chara, { hatched: true, lv, maxLv: lv, affection: CONFIG.AFFECTION_START });
+    s.routines.push({ id: 'r1', name: 'a', days: [0, 1, 2, 3, 4, 5, 6], tag: '生活' });
+    s.routines.push({ id: 'r2', name: 'b', days: [0, 1, 2, 3, 4, 5, 6], tag: '生活' });
     return s;
   }
+  const drop2 = CONFIG.AFFECTION_DOWN_BASE + CONFIG.AFFECTION_DOWN_PER_ITEM * 2;
 
-  it('残した個数×5×連続でサボった日数だけLvが下がる', () => {
-    const s = hatched(50);
+  it('Lvは下がらず、残した個数に合わせて親密度が下がる', () => {
+    const s = hatched(12);
     s.dayOffset = 1;
-    R.advanceTo(s, R.today(s, NOW)); // 2個残す × 1日目 → −10
-    expect(s.chara.lv).toBe(40);
-    s.dayOffset = 2;
-    R.advanceTo(s, R.today(s, NOW)); // 2個残す × 2日目 → −20
-    expect(s.chara.lv).toBe(20);
-    expect(s.skipStreak).toBe(2);
+    const ev = R.advanceTo(s, R.today(s, NOW));
+    expect(ev.map((e) => e.type)).toEqual(['affectionDown']);
+    expect(s.chara.lv).toBe(12);
+    expect(s.chara.affection).toBe(CONFIG.AFFECTION_START - drop2);
+    expect(R.stageOf(s.chara).id).toBe('adult'); // 退化もしない
   });
 
   it('記録しなかったものは「できなかった」になる', () => {
-    const s = hatched(50);
+    const s = hatched(5);
     s.dayOffset = 1;
     R.advanceTo(s, R.today(s, NOW));
     expect(s.routineLog[DAY0]).toEqual({ r1: 'failed', r2: 'failed' });
   });
 
-  it('Lvが0以下になると死んで、新しい卵から', () => {
-    const s = hatched(5);
-    s.dayOffset = 1;
+  it('何日もサボって親密度が0になると、愛想をつかしていなくなる → 新しい卵', () => {
+    const s = hatched(30);
+    const days = Math.ceil(CONFIG.AFFECTION_START / drop2);
+    s.dayOffset = days;
     const ev = R.advanceTo(s, R.today(s, NOW));
-    expect(ev.map((e) => e.type)).toEqual(['lvDown', 'died']);
+    expect(ev.at(-1)!.type).toBe('left');
+    expect(ev.filter((e) => e.type === 'affectionDown')).toHaveLength(days);
     expect(s.chara.hatched).toBe(false);
-    expect(s.chara.born).toBe(addDays(DAY0, 1));
-    expect(s.history[0].end).toBe('died');
+    expect(s.chara.affection).toBe(CONFIG.AFFECTION_START);
+    expect(s.history[0].end).toBe('left');
+    expect(s.history[0].lv).toBe(30);
   });
 
-  it('Lvが下がって区切りを下回ると、前の姿に戻る', () => {
-    const s = hatched(12);
-    s.dayOffset = 1;
-    const ev = R.advanceTo(s, R.today(s, NOW));
-    expect(ev.map((e) => e.type)).toEqual(['lvDown', 'devolve']);
-    expect(R.stageOf(s.chara).id).toBe('baby');
+  it('全部できた日は親密度が少しもどる（最大をこえない）', () => {
+    const s = hatched(3);
+    s.chara.affection = 50;
+    clearDays(s, 1);
+    expect(s.chara.affection).toBe(50 + CONFIG.AFFECTION_UP);
+    s.chara.affection = CONFIG.AFFECTION_MAX;
+    clearDays(s, 1);
+    expect(s.chara.affection).toBe(CONFIG.AFFECTION_MAX);
   });
 });
 
 describe('その日のやること', () => {
   it('その曜日のルーティンと、期限が今日まで（過ぎたもの含む）のタスク', () => {
     const s = fresh();
-    R.addRoutine(s, { name: '月曜だけ', days: [1], tag: '生活', size: 's' });
-    R.addRoutine(s, { name: '火曜だけ', days: [2], tag: '生活', size: 's' });
-    R.addTask(s, { name: '期限きょう', due: DAY0, tag: '勉強', size: 'm' });
-    R.addTask(s, { name: '期限あした', due: addDays(DAY0, 1), tag: '勉強', size: 'm' });
-    R.addTask(s, { name: '期限なし', due: null, tag: '勉強', size: 'm' });
+    R.addRoutine(s, { name: '月曜だけ', days: [1], tag: '生活' });
+    R.addRoutine(s, { name: '火曜だけ', days: [2], tag: '生活' });
+    R.addTask(s, { name: '期限きょう', due: DAY0, tag: '勉強' });
+    R.addTask(s, { name: '期限あした', due: addDays(DAY0, 1), tag: '勉強' });
+    R.addTask(s, { name: '期限なし', due: null, tag: '勉強' });
     expect(R.itemsForDay(s, DAY0).map((i) => i.name)).toEqual(['月曜だけ', '期限きょう']);
   });
 });

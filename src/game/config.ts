@@ -5,7 +5,6 @@
 // 仕様: Notion「アプリ仕様まとめ（キャラ育成Todo）」
 // =============================================================
 
-export type Size = 's' | 'm' | 'l';
 export type StageId = 'egg' | 'baby' | 'adult' | 'final';
 
 export interface Stage {
@@ -17,60 +16,57 @@ export interface Stage {
 export interface CharaKind {
   id: string;
   name: string;
-  color: string;
+  color: string; // アプリのメインカラー（Figma「キャラデザまとめ」）
+  egg: string; // 卵の呼び方（模様の色が、生まれる種類のヒント）
 }
 
 export const CONFIG = {
-  // タスク1つで もらえるBP（驚きレベル 小・中・大）
-  BP_BY_SIZE: { s: 10, m: 30, l: 60 } as Record<Size, number>,
-  SIZE_LABEL: { s: '小', m: '中', l: '大' } as Record<Size, string>,
+  // タスク・ルーティン1つで もらえるBP（12/11: 驚きレベルはなくした）（仮）
+  BP_PER_ITEM: 20,
 
-  // その日のやることを全部終わらせたときのボーナスBP
+  // その日のやることを全部終わらせたときのボーナスBP（仮）
   ALL_DONE_BONUS: 50,
 
-  // 習慣の「＋」1回で もらえるBP（「−」は記録だけ）
-  HABIT_PLUS_BP: 5,
-
-  // 1Lv上げるのに必要なEXP（仮）
+  // 1Lv上げるのに必要なBP（仮）
   EXP_PER_LV: 100,
 
-  // エサボタン1回で あげるBP
-  FEED_AMOUNT: 40,
-
-  // サボったときに下がるLv（仮）
-  // 下がるLv = 終わらなかった個数 × PENALTY_PER_TASK × 連続でサボった日数
-  PENALTY_PER_TASK: 5,
+  // 成長画面のボタン1回で使うBP
+  FEED_AMOUNT: 30,
 
   // 卵が孵化するまでの日数（全部終わらせた日を数える）
   EGG_DAYS: 3,
 
-  // 姿の段階。minLv 以上で その段階になる
+  // 姿の段階。minLv 以上で その段階になる。Lvは下がらないので、退化もしない（12/11 決定。区切りの数字は仮）
   STAGES: [
     { id: 'egg', name: '卵', minLv: 0 },
-    { id: 'baby', name: 'ベビー', minLv: 1 },
-    { id: 'adult', name: 'おとな', minLv: 10 },
-    { id: 'final', name: 'さいごの姿', minLv: 30 },
+    { id: 'baby', name: '幼体', minLv: 1 },
+    { id: 'adult', name: '成体', minLv: 6 },
+    { id: 'final', name: '最終形態', minLv: 15 },
   ] as Stage[],
 
-  // Lvが下がったとき、姿も前の段階に戻るか（仮）
-  STAGE_GOES_BACK: true,
+  // 親密度（12/11 決定: サボってもLvは下げず、親密度が下がる。0になると愛想をつかしていなくなる）（数字は仮）
+  AFFECTION_MAX: 100,
+  AFFECTION_START: 100, // うまれたときの親密度
+  AFFECTION_UP: 10, // 全部終わらせた日に上がる
+  AFFECTION_DOWN_BASE: 20, // サボった日に下がる（基本）
+  AFFECTION_DOWN_PER_ITEM: 10, // サボった日に、残した1つごとに さらに下がる
+  // 例: 2つ残す日が続くと −40 ずつ → 3日目でいなくなる。1つなら −30 ずつ → 4日目
 
-  // 決まったタグ（自分では作れない）。Figma「画面案 v3実験」のタグ
+  // 決まったタグ（自分では作れない）。12/11 決定: 決まったタグ＋「その他」
   TAGS: ['仕事', '運動', '勉強', '生活', '家事', '買い物', '趣味', 'その他'],
 
-  // キャラの種類（仮）。絵ができたら public/images/chara/<id>/ に置く
-  // 何が生まれるかは、いまは「卵からランダム」（仮）
+  // キャラの種類（Figma「キャラデザまとめ（5キャラ・進化）」）。絵は public/images/chara/<id>/
+  // 何が生まれるかはランダム（ルーレットの演出で卵が選ばれる。12/11 決定）
   CHARA_KINDS: [
-    { id: 'mochikko', name: 'もちっこ', color: '#8ED9B5' },
-    { id: 'pomu', name: 'ぽむ', color: '#FFB48F' },
-    { id: 'tsunorin', name: 'つのりん', color: '#B8ABF5' },
+    { id: 'mochidora', egg: '赤い卵', name: 'モチドラ', color: '#FF8F82' },
+    { id: 'cookie', egg: '黄色い卵', name: 'クッキー', color: '#D9A066' },
+    { id: 'mokumoku', egg: '青い卵', name: 'モクモク', color: '#5C9DEB' },
+    { id: 'mochikko', egg: '緑の卵', name: 'もちっこ', color: '#5BBF95' },
+    { id: 'tsunokko', egg: '紫の卵', name: 'ツノッコ', color: '#9C8CF0' },
   ] as CharaKind[],
 
   // 性格（発表までは1〜2種類にしぼる予定）（仮）
   PERSONALITIES: ['げんき'],
-
-  // ホームの「今日やること」に最初から見せる数。残りは「ほかN件」で折りたたむ（仮）
-  HOME_VISIBLE_ITEMS: 4,
 };
 
 // タグの色（Figma「画面案 v3実験」）。bg = 下地、fg = 文字

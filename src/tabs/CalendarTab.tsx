@@ -3,6 +3,7 @@
 //   上: 空とキャラ、「〇日連続！」
 //   その日のやることを全部終わらせた日は黄色の帯。続いた日は帯でつなげる
 //   今日は青い丸の枠、えらんだ日は緑の丸。下にその日の記録
+//   その日の一覧はタスクとルーティンの両方。多くて見にくいときは、タスクを先に出す（12/11 決定）
 // =============================================================
 
 import { AnimatePresence, motion } from 'motion/react';
@@ -163,6 +164,7 @@ function isCleared(state: GameState, d: string) {
 
 interface Row {
   key: string;
+  type: 'task' | 'routine';
   name: string;
   tag: string;
   status: Status;
@@ -173,19 +175,26 @@ function rowsOf(state: GameState, date: string, today: string): Row[] {
   if (date >= today) {
     return Rules.itemsForDay(state, date)
       .filter((i) => date === today || i.type === 'routine' || i.due === date)
-      .map((i) => ({ key: `${i.type}-${i.id}`, name: i.name, tag: i.tag, status: i.status }));
+      .map((i) => ({ key: `${i.type}-${i.id}`, type: i.type, name: i.name, tag: i.tag, status: i.status }))
+      .sort(taskFirst);
   }
   const rows: Row[] = [];
   const log = state.routineLog[date] ?? {};
   for (const [id, status] of Object.entries(log)) {
     const r = state.routines.find((x) => x.id === id);
-    if (r) rows.push({ key: `r-${id}`, name: r.name, tag: r.tag, status });
+    if (r) rows.push({ key: `r-${id}`, type: 'routine', name: r.name, tag: r.tag, status });
   }
   for (const t of state.tasks) {
-    if (t.doneDate === date) rows.push({ key: `t-${t.id}`, name: t.name, tag: t.tag, status: 'done' });
-    else if (t.failedDate === date) rows.push({ key: `t-${t.id}`, name: t.name, tag: t.tag, status: 'failed' });
+    if (t.doneDate === date) rows.push({ key: `t-${t.id}`, type: 'task', name: t.name, tag: t.tag, status: 'done' });
+    else if (t.failedDate === date) rows.push({ key: `t-${t.id}`, type: 'task', name: t.name, tag: t.tag, status: 'failed' });
   }
-  return rows.sort((a, b) => Number(a.status !== 'done') - Number(b.status !== 'done'));
+  return rows.sort(taskFirst);
+}
+
+/** タスクを先に、そのあとルーティン（同じ種類の中では、できたものが先） */
+function taskFirst(a: Row, b: Row) {
+  if (a.type !== b.type) return a.type === 'task' ? -1 : 1;
+  return Number(a.status !== 'done') - Number(b.status !== 'done');
 }
 
 function DayDetail({ state, date, today }: { state: GameState; date: string; today: string }) {

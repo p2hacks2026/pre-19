@@ -5,7 +5,7 @@
 
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, type ReactNode } from 'react';
-import { CONFIG, tagStyle, type Size } from '../game/config';
+import { CONFIG, tagStyle } from '../game/config';
 import { Icon } from './icons';
 
 /** 白いカード（角が大きく丸い・うすい線と影） */
@@ -124,24 +124,6 @@ export function TagPicker({ value, onChange }: { value: string; onChange: (v: st
         );
       })}
     </div>
-  );
-}
-
-export const SIZE_EMOJI: Record<Size, string> = { s: '？', m: '！', l: '！！' };
-
-export function SizePicker({ value, onChange }: { value: Size; onChange: (v: Size) => void }) {
-  return (
-    <Choice
-      label="驚きレベル"
-      options={['s', 'm', 'l'] as const}
-      value={value}
-      onChange={onChange}
-      render={(s) => (
-        <>
-          {CONFIG.SIZE_LABEL[s]}「{SIZE_EMOJI[s]}」 <span className="opacity-60">+{CONFIG.BP_BY_SIZE[s]}</span>
-        </>
-      )}
-    />
   );
 }
 

@@ -2,22 +2,21 @@
 // Other.tsx  その他タブ（Figma「画面案 v3実験」のプロフィール・歴代の達成タスク・設定）
 //   プロフィール … 名前とパートナーのキャラ、Lv・BP・連続日数、タグごとの達成数、キャラの情報
 //   歴代の達成タスク … これまでに完了したものを月ごとに新しい順。タグで絞りこめる
-//   設定（右上の歯車）… 名前、効果音、発表・開発用のボタン
+//   設定（右上の歯車）… 名前、発表・開発用のボタン
 // =============================================================
 
 import { useState } from 'react';
 import { CharaArt } from '../chara/CharaArt';
-import { playSound } from '../chara/sfx';
-import { stage } from '../chara/stage';
 import { CheckCircle } from '../components/ItemRow';
 import { BangBadge, Icon, InfinityMark } from '../components/icons';
 import { resetOnboarding } from '../components/Onboarding';
-import { Card, inputClass, ListRow, MainButton, PageTitle, TagChip, Toggle } from '../components/ui';
+import { Card, inputClass, ListRow, MainButton, PageTitle, TagChip } from '../components/ui';
 import { CONFIG, tagStyle } from '../game/config';
 import { daysBetween, formatDate, parseDate } from '../game/date';
 import * as Rules from '../game/rules';
-import type { GameEvent, GameState } from '../game/types';
-import { act, getState, nextDay, resetAll, useGame } from '../store';
+import type { GameState } from '../game/types';
+import { act, nextDay, resetAll, useGame } from '../store';
+import { Hearts } from './Home';
 
 type View = 'profile' | 'history' | 'settings';
 
@@ -125,6 +124,14 @@ function Profile({ openHistory, openSettings }: { openHistory: () => void; openS
           <Info label={chara.hatched ? '誕生日' : '卵がとどいた日'} value={formatDate(chara.born)} />
           <Info label="いっしょにいる日数" value={`${daysBetween(chara.born, today) + 1}日`} />
           <Info label="性格" value={chara.personality} />
+          {chara.hatched && (
+            <div className="flex justify-between gap-3 py-1.5">
+              <dt className="text-sub">親密度</dt>
+              <dd>
+                <Hearts affection={chara.affection} className="text-sm" />
+              </dd>
+            </div>
+          )}
         </dl>
         {chara.hatched && (
           <div className="mt-1.5">
@@ -151,7 +158,7 @@ function Profile({ openHistory, openSettings }: { openHistory: () => void; openS
                 <span className="flex-1">
                   <span className="font-bold">{Rules.charaName(c)}</span>
                   <span className="block text-xs text-sub">
-                    {c.end === 'died' ? `最高 Lv.${c.maxLv}・いなくなった` : '卵のまま割れた'}（{formatDate(c.endDate)}）
+                    {c.end === 'eggBroken' ? '卵のまま割れた' : `最高 Lv.${c.maxLv}・愛想をつかして いなくなった`}（{formatDate(c.endDate)}）
                   </span>
                 </span>
               </li>
@@ -244,20 +251,6 @@ function History({ back }: { back: () => void }) {
 
 // ---------- 設定 ----------
 
-// リアクション確認ボタン。見た目だけ再生する（データは変えない）
-const PREVIEWS: { label: string; events: () => GameEvent[] }[] = [
-  { label: '小タスク', events: () => [{ type: 'done', size: 's', bp: 10 }] },
-  { label: '中タスク', events: () => [{ type: 'done', size: 'm', bp: 30 }] },
-  { label: '大タスク', events: () => [{ type: 'done', size: 'l', bp: 60 }] },
-  { label: '全部達成', events: () => [{ type: 'allDone', bp: 50 }] },
-  { label: 'できなかった', events: () => [{ type: 'failed' }] },
-  { label: 'エサ', events: () => [{ type: 'fed', amount: 40 }] },
-  { label: 'Lvアップ', events: () => [{ type: 'levelUp', lv: getState().chara.lv + 1 }] },
-  { label: '孵化', events: () => [{ type: 'hatch', date: '' }] },
-  { label: 'Lvダウン', events: () => [{ type: 'lvDown', drop: 10, unfinished: 2, skipStreak: 1, date: '' }] },
-  { label: 'いなくなる', events: () => [{ type: 'died', name: Rules.charaName(getState().chara), date: '' }] },
-];
-
 function Settings({ back, goHome, restart }: { back: () => void; goHome: () => void; restart: () => void }) {
   const state = useGame();
   const chara = state.chara;
@@ -297,27 +290,6 @@ function Settings({ back, goHome, restart }: { back: () => void; goHome: () => v
         />
       </div>
 
-      <h2 className="text-[13px] font-bold text-ink2">音</h2>
-      <div className="mb-5">
-        <ListRow
-          sub="タスクを完了したとき・キャラが反応したとき"
-          right={
-            <Toggle
-              label="効果音"
-              checked={state.settings.sound}
-              onChange={(on) => {
-                act((s) => {
-                  s.settings.sound = on;
-                });
-                if (on) playSound('pop', true);
-              }}
-            />
-          }
-        >
-          効果音
-        </ListRow>
-      </div>
-
       <h2 className="text-[13px] font-bold text-ink2">発表・デモ用</h2>
       <div className="mb-2">
         <ListRow
@@ -333,25 +305,8 @@ function Settings({ back, goHome, restart }: { back: () => void; goHome: () => v
           はじめての説明をもう一度見る
         </ListRow>
       </div>
-      <p className="mb-2 text-xs text-sub">リアクション確認（押すとホームでキャラが反応します。データは変わりません）</p>
-      <div className="mb-6 flex flex-wrap gap-2">
-        {PREVIEWS.map((p) => (
-          <button
-            key={p.label}
-            type="button"
-            onClick={() => {
-              stage.enqueue(p.events(), structuredClone(getState().chara), null);
-              goHome();
-            }}
-            className="rounded-full bg-bg px-3 py-1.5 text-sm font-bold text-ink2 hover:bg-line2"
-          >
-            {p.label}
-          </button>
-        ))}
-      </div>
-
-      <p className="mb-2 text-xs text-sub">
-        数字（BP・Lvの区切り・サボったときの下がり方）は src/game/config.ts で変えられます。1Lvに必要なEXP: {CONFIG.EXP_PER_LV}
+      <p className="mt-4 mb-2 text-xs text-sub">
+        数字（BP・Lvの区切り・親密度の下がり方）は src/game/config.ts で変えられます。1Lvに必要なBP: {CONFIG.EXP_PER_LV}
       </p>
       <MainButton
         tone="danger"

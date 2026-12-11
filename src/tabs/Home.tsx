@@ -18,6 +18,7 @@ import { animate, AnimatePresence, motion, useMotionValue, useTransform } from '
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Face } from '../chara/CharaArt';
 import { CharaStage, charaCtl } from '../chara/CharaStage';
+import { roulette, RouletteOverlay } from '../chara/EggRoulette';
 import { fx } from '../chara/fx';
 import { wait } from '../chara/motionPref';
 import { greeting, SERIFS } from '../chara/serifs';
@@ -259,6 +260,9 @@ export function Home() {
           {sheetOpen && !grow && <TodaySheet items={items} today={today} state={state} top={px(418)} onClose={() => setSheetOpen(false)} />}
         </AnimatePresence>
       </div>
+
+      {/* 新しい卵のルーレット（いなくなった・卵が割れたあと） */}
+      <RouletteOverlay />
     </div>
   );
 }
@@ -323,14 +327,31 @@ function Pill({ children, className = '', style, label }: { children: ReactNode;
   );
 }
 
+/** 親密度のハート（5こ）。サボると減り、0になるといなくなる */
+export function Hearts({ affection, className = '' }: { affection: number; className?: string }) {
+  const n = Math.ceil((affection / CONFIG.AFFECTION_MAX) * 5);
+  return (
+    <span className={`inline-flex gap-px ${className}`} role="img" aria-label={`親密度 ${affection} / ${CONFIG.AFFECTION_MAX}`}>
+      {Array.from({ length: 5 }, (_, i) => (
+        <span key={i} className={i < n ? 'text-[#ff6f8a]' : 'text-[#d5d8e0]'} aria-hidden="true">
+          ♥
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function LvGauge({ chara }: { chara: Chara }) {
   return (
     <>
-      <p className="text-xs font-bold text-[#5b6475]">
-        {Rules.charaName(chara)} Lv.{chara.lv}　次のLvまで{' '}
-        <span className="tabular">
-          {chara.exp} / {CONFIG.EXP_PER_LV}
+      <p className="flex items-center gap-1.5 text-xs font-bold text-[#5b6475]">
+        <span>
+          {Rules.charaName(chara)} Lv.{chara.lv}　次のLvまで{' '}
+          <span className="tabular">
+            {chara.exp} / {CONFIG.EXP_PER_LV}
+          </span>
         </span>
+        <Hearts affection={chara.affection} className="text-[11px]" />
       </p>
       <div className="h-2 w-[220px] overflow-hidden rounded bg-gauge-bg">
         <motion.div
@@ -485,7 +506,6 @@ function TodaySheet({
             {mode === 'task' ? '今日までのタスクはありません。タスクのタブから追加しよう' : '今日のルーティンはありません'}
           </p>
         )}
-        {list.length > 0 && <p className="mt-3 text-center text-[11px] text-mute">右にスワイプで完了・左でできなかった</p>}
       </div>
 
       <Sheet open={editing !== null} onClose={() => setEditing(null)} title="タスクを編集">
@@ -671,10 +691,10 @@ function reminder(state: GameState): string | null {
   return SERIFS.deadline(near.name, daysBetween(today, near.due!));
 }
 
-/** Lvは変えるが、姿（段階）は変えない。段階が変わる分は次の evolve / devolve で */
+/** Lvは変えるが、姿（段階）は変えない。段階が変わる分は次の evolve で */
 function setLvKeepStage(look: Chara, lv: number): Chara & { pendingLv: number } {
   const before = Rules.stageOf(look);
-  const after = Rules.stageOf({ ...look, lv, maxLv: Math.max(look.maxLv, lv) });
+  const after = Rules.stageOf({ ...look, lv });
   let shownLv = lv;
   if (after.id !== before.id) shownLv = lv > look.lv ? after.minLv - 1 : before.minLv; // 境目の手前で止める
   return { ...look, lv: shownLv, pendingLv: lv };
@@ -694,16 +714,9 @@ async function playEvent(
 
   switch (e.type) {
     case 'done':
-      say(SERIFS.done[e.size]);
-      if (e.size === 's') {
-        show(look, 'normal');
-        await charaCtl.react('tilt');
-        show(look, 'surprised');
-        await wait(300);
-      } else {
-        show(look, 'surprised');
-        await charaCtl.react(e.size === 'l' ? 'flip' : 'jump');
-      }
+      say(SERIFS.done[Math.floor(Math.random() * SERIFS.done.length)]);
+      show(look, 'surprised');
+      await charaCtl.react('jump');
       return 'surprised';
     case 'failed':
       say(SERIFS.failed);
@@ -715,16 +728,6 @@ async function playEvent(
       show(look, 'surprised');
       await charaCtl.react('party');
       return 'surprised';
-    case 'habitPlus':
-      say(SERIFS.habitPlus);
-      show(look, 'surprised');
-      await charaCtl.react('hop');
-      return 'surprised';
-    case 'habitMinus':
-      say(SERIFS.habitMinus);
-      show(look, 'normal');
-      await charaCtl.react('tilt');
-      return 'normal';
     case 'fed':
       say(SERIFS.fed);
       show(look, 'normal');
@@ -746,11 +749,6 @@ async function playEvent(
       charaCtl.confetti(14);
       await charaCtl.react('pop');
       return 'surprised';
-    case 'devolve':
-      say(SERIFS.devolve(e.stage));
-      show({ ...look, lv: look.pendingLv ?? look.lv }, 'sad');
-      await charaCtl.react('droop');
-      return 'sad';
     case 'cantFeedEgg':
       say(SERIFS.cantFeedEgg);
       show(look, 'normal');
@@ -780,25 +778,26 @@ async function playEvent(
     }
     case 'dayClear':
       say(SERIFS.dayClear);
-      show(look, 'surprised');
+      show({ ...look, affection: e.affection }, 'surprised');
       await charaCtl.react('jump');
       return 'surprised';
-    case 'lvDown': {
-      const next = setLvKeepStage(look, Math.max(0, look.lv - e.drop));
-      say(SERIFS.lvDown(e.drop, e.unfinished));
-      show(next, 'sad');
-      charaCtl.mark(`Lv −${e.drop}`, 'down');
+    case 'affectionDown': {
+      say(SERIFS.affectionDown(e.unfinished, e.affection));
+      show({ ...look, affection: e.affection }, 'sad');
+      charaCtl.mark('♥ ↓', 'down');
       await charaCtl.react('droop');
       return 'sad';
     }
     case 'eggBroken':
-    case 'died': {
-      say(e.type === 'died' ? SERIFS.died(e.name) : SERIFS.eggBroken);
+    case 'left': {
+      say(e.type === 'left' ? SERIFS.left(e.name) : SERIFS.eggBroken);
       show(look, 'sad');
-      await wait(700);
+      await wait(900);
       await charaCtl.react('vanish');
-      await wait(500);
+      await wait(400);
+      // 新しい卵をルーレットでえらぶ（何が生まれるかはランダム）
       const egg = getState().chara;
+      await roulette.play(egg.kind);
       show({ ...egg, hatched: false, eggDays: 0, lv: 0, exp: 0 }, 'normal');
       say(SERIFS.newEgg);
       await charaCtl.react('rollIn');
