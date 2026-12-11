@@ -7,30 +7,43 @@
 //     プロフィール / キャラ / 見た目 / 音とバイブ / データ / ルールとヘルプ / 発表・デモ用
 // =============================================================
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CharaArt } from '../chara/CharaArt';
-import { persona } from '../chara/serifs';
+import { persona, tierOf, type Tier } from '../chara/serifs';
 import { stage } from '../chara/stage';
 import { CheckCircle } from '../components/ItemRow';
 import { BangBadge, Icon, InfinityMark, type IconName } from '../components/icons';
 import { markOnboarded, resetOnboarding } from '../components/Onboarding';
 import { accentOf, ACCENTS } from '../components/theme';
-import { Card, inputClass, ListRow, MainButton, PageTitle, Segmented, TagChip, Toggle } from '../components/ui';
-import { CONFIG, tagStyle } from '../game/config';
+import { Card, inputClass, ListRow, MainButton, PageTitle, Segmented, Sheet, TagChip, Toggle } from '../components/ui';
+import { CONFIG, tagStyle, type CharaKind, type Stage } from '../game/config';
 import { daysBetween, formatDate, parseDate } from '../game/date';
 import * as Rules from '../game/rules';
 import { saveState } from '../game/storage';
-import type { GameState } from '../game/types';
+import type { GameEvent, GameState } from '../game/types';
 import { canVibrate } from '../chara/sfx';
 import { act, addDemoBp, demoBeforeNextStage, getState, nextDay, resetAll, useGame } from '../store';
 import { Hearts } from './Home';
 
 type View = 'profile' | 'history' | 'settings';
 
+/** その他タブにいるときに 下の「その他」を押したら出す合図（ホームと同じように、最初の画面に戻る。ver4） */
+export const OTHER_TAB_EVENT = 'other-tab-again';
+
 export function Other({ goHome, restart }: { goHome: () => void; restart: () => void }) {
   const [view, setView] = useState<View>('profile');
+  const [reset, setReset] = useState(0); // 設定の中のページも 閉じるため
+  useEffect(() => {
+    const onAgain = () => {
+      setView('profile');
+      setReset((n) => n + 1);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    window.addEventListener(OTHER_TAB_EVENT, onAgain);
+    return () => window.removeEventListener(OTHER_TAB_EVENT, onAgain);
+  }, []);
   if (view === 'history') return <History back={() => setView('profile')} />;
-  if (view === 'settings') return <Settings back={() => setView('profile')} goHome={goHome} restart={restart} />;
+  if (view === 'settings') return <Settings key={reset} back={() => setView('profile')} goHome={goHome} restart={restart} />;
   return <Profile openHistory={() => setView('history')} openSettings={() => setView('settings')} goHome={goHome} />;
 }
 
@@ -66,6 +79,7 @@ function Profile({ openHistory, openSettings, goHome }: { openHistory: () => voi
   const log = doneLog(state);
   const byTag = countByTag(log).slice(0, 4);
   const max = byTag[0]?.[1] ?? 1;
+  const loginDays = Object.values(state.logins).filter((v) => v === true).length;
 
   return (
     <div className={wrap}>
@@ -105,9 +119,21 @@ function Profile({ openHistory, openSettings, goHome }: { openHistory: () => voi
             すべて見る ›
           </button>
         </div>
-        <p className="mt-1 text-[length:calc(22px*var(--fs))] font-black">
-          これまでに <span className="tabular">{state.totalDone}</span>件
-        </p>
+        {/* ver4: 自動の「アプリをひらく」は数えない（下のグラフの合計と そろえる）。ログインは 日数で別に出す */}
+        <div className="mt-1 flex items-end gap-5">
+          <p>
+            <span className="block text-[length:calc(11px*var(--fs))] font-bold text-sub">タスクの累計クリア数</span>
+            <span className="text-[length:calc(22px*var(--fs))] font-black">
+              <span className="tabular">{log.length}</span>件
+            </span>
+          </p>
+          <p>
+            <span className="block text-[length:calc(11px*var(--fs))] font-bold text-sub">累計ログイン日数</span>
+            <span className="text-[length:calc(22px*var(--fs))] font-black">
+              <span className="tabular">{loginDays}</span>日
+            </span>
+          </p>
+        </div>
         {byTag.length > 0 && (
           <ul className="mt-2 space-y-2">
             {byTag.map(([tag, n]) => (
@@ -548,55 +574,76 @@ function DemoSettings({ goHome, restart }: { goHome: () => void; restart: () => 
 }
 
 /**
- * 図鑑（ver3）: 5キャラの 卵〜最終形態と、ひみつの超最終形態（Lv50）。
- * 超最終形態は、その種類を Lv50 まで育てるまで「？？？」（かげだけ）。成長画面のロードマップには出さない
+ * 図鑑（ver3 / ver4）: 5キャラの 卵〜最終形態と、ひみつの超最終形態（Lv50）。
+ * ver4: まだ解放していない姿は 名前も絵も「？？？」。超最終形態は、解放するまで 枠も文字もなく、くぼみだけ
+ *       （1体を Lv50 まで育てつづけて、はじめて 知れるように）。卵も 解放したら ✓。
+ *       カードを押すと 大きく出して、進化に必要なLv・育てた性格・ひとこと・解放した日 を見られる
  */
 function Zukan() {
   const state = useGame();
-  const all = [state.chara, ...state.party, ...state.history, ...state.away.map((a) => a.chara)];
-  const best = (kind: string) => Math.max(0, ...all.filter((c) => c.kind === kind && c.hatched).map((c) => c.maxLv ?? c.lv));
+  const zukan = state.zukan ?? {};
+  const [open, setOpen] = useState<{ kind: CharaKind; stage: Stage } | null>(null);
+  const total = CONFIG.CHARA_KINDS.length * CONFIG.STAGES.filter((st) => !st.secret).length;
+  const got = Object.keys(zukan).filter((k) => !CONFIG.STAGES.find((st) => k.endsWith(`:${st.id}`))?.secret).length;
   return (
     <div className="space-y-3 pb-6">
-      <p className="text-xs text-sub">育てたことのある姿には ✓ がつきます。いちばん右は ひみつの姿…</p>
+      <p className="text-xs text-sub">
+        解放した姿 <span className="tabular font-black text-ink">{got}</span> / {total}。解放した姿には ✓ がつきます。押すと くわしく見られるよ
+      </p>
       {CONFIG.CHARA_KINDS.map((k) => {
-        const lv = best(k.id);
+        const known = !!zukan[Rules.zukanKey(k.id, 'egg')];
         return (
           <Card key={k.id} className="!p-3.5">
             <p className="mb-2 flex items-center gap-2 font-black">
-              <span className="size-3 rounded-full" style={{ background: k.color }} />
-              {k.name}
-              <span className="text-xs font-bold text-mute">（{k.egg}）</span>
+              <span className="size-3 rounded-full" style={{ background: known ? k.color : '#c9ceda' }} />
+              {known ? k.name : '？？？'}
+              {known && <span className="text-xs font-bold text-mute">（{k.egg}）</span>}
             </p>
             <ul className="grid grid-cols-3 gap-2">
               {CONFIG.STAGES.map((st) => {
                 const egg = st.id === 'egg';
-                const seen = egg ? all.some((c) => c.kind === k.id) : lv >= st.minLv;
-                const hidden = st.secret && !seen;
+                const seen = !!zukan[Rules.zukanKey(k.id, st.id)];
+                if (st.secret && !seen) {
+                  // ひみつの姿: 何も書かない。ほんの少し くぼんでいるだけ
+                  return <li key={st.id} aria-hidden="true" className="rounded-2xl bg-bg/70 shadow-[inset_0_2px_5px_rgb(31_41_69/0.13)]" />;
+                }
                 const chara = { ...Rules.newEgg(state.lastDate), kind: k.id, hatched: !egg, lv: st.minLv, maxLv: st.minLv };
-                return (
-                  <li key={st.id} className="relative flex flex-col items-center rounded-2xl bg-bg px-1 pt-1.5 pb-2 text-center">
-                    {seen && !egg && (
-                      <span className="absolute top-1 right-1 grid size-5 place-items-center rounded-full bg-ok text-white" aria-label="育てたことがある">
+                const body = (
+                  <>
+                    {seen && (
+                      <span className="absolute top-1 right-1 grid size-5 place-items-center rounded-full bg-ok text-white" aria-label="解放ずみ">
                         <Icon name="check" className="size-3" strokeWidth={2.6} />
                       </span>
                     )}
-                    {hidden ? (
-                      // ひみつ: 絵は見せず、かげの中に「？」だけ（ブラウザで画像を開いても見えないよう、絵は読み込まない）
-                      <div className="grid size-[84px] place-items-center" aria-hidden="true">
-                        <span className="grid size-[70px] place-items-center rounded-full bg-gradient-to-b from-[#3a4366] to-[#1f2945] text-[34px] font-black text-[#ffd66e] shadow-[0_0_0_4px_rgb(255_214_110/0.35)]">
-                          ？
-                        </span>
-                      </div>
-                    ) : (
+                    {seen ? (
                       <CharaArt chara={chara} className="w-[84px]" />
+                    ) : (
+                      // まだ: 絵は読み込まない（画像を開いても見えないように）
+                      <div className="grid size-[84px] place-items-center" aria-hidden="true">
+                        <span className="grid size-[64px] place-items-center rounded-full bg-line2 text-[28px] font-black text-mute">？</span>
+                      </div>
                     )}
                     <span className="mt-0.5 text-[length:calc(11px*var(--fs))] font-bold text-sub">
-                      {hidden ? '？？？' : st.name}
+                      {st.name}
                       {!egg && <span className="tabular"> Lv{st.minLv}〜</span>}
                     </span>
-                    <span className="text-[length:calc(12px*var(--fs))] leading-tight font-black">
-                      {egg ? k.egg : hidden ? '？？？' : (k.forms[st.id] ?? k.name)}
-                    </span>
+                    <span className="text-[length:calc(12px*var(--fs))] leading-tight font-black">{seen ? (egg ? k.egg : (k.forms[st.id] ?? k.name)) : '？？？'}</span>
+                  </>
+                );
+                const cls = 'relative flex w-full flex-col items-center rounded-2xl bg-bg px-1 pt-1.5 pb-2 text-center';
+                return (
+                  <li key={st.id}>
+                    {seen ? (
+                      <button
+                        type="button"
+                        onClick={() => setOpen({ kind: k, stage: st })}
+                        aria-label={`${egg ? k.egg : (k.forms[st.id] ?? k.name)}（${st.name}）を大きく見る`}
+                        className={`${cls} transition-transform hover:bg-line2 active:scale-[0.97]`}>
+                        {body}
+                      </button>
+                    ) : (
+                      <div className={cls}>{body}</div>
+                    )}
                   </li>
                 );
               })}
@@ -604,7 +651,42 @@ function Zukan() {
           </Card>
         );
       })}
+      <ZukanDetail open={open} onClose={() => setOpen(null)} />
     </div>
+  );
+}
+
+/** 図鑑のカードを押したときの、大きい表示 */
+function ZukanDetail({ open, onClose }: { open: { kind: CharaKind; stage: Stage } | null; onClose: () => void }) {
+  const state = useGame();
+  const [last, setLast] = useState(open);
+  if (open && open !== last) setLast(open);
+  const cur = open ?? last;
+  const k = cur?.kind;
+  const st = cur?.stage;
+  const entry = k && st ? state.zukan?.[Rules.zukanKey(k.id, st.id)] : undefined;
+  const egg = st?.id === 'egg';
+  const title = k && st ? (egg ? k.egg : (k.forms[st.id] ?? k.name)) : '';
+  return (
+    <Sheet open={!!open} onClose={onClose} title={title}>
+      {k && st && (
+        <div className="pb-2">
+          <div className="mx-auto mb-3 grid w-[220px] place-items-center rounded-[28px] bg-bg py-3">
+            <CharaArt chara={{ ...Rules.newEgg(state.lastDate), kind: k.id, hatched: !egg, lv: st.minLv, maxLv: st.minLv }} face={egg ? 'normal' : 'happy'} className="w-[190px]" />
+          </div>
+          <dl className="text-[length:calc(14px*var(--fs))]">
+            <Info label="姿" value={`${k.name}の ${st.name}`} />
+            <Info label="進化に必要なLv" value={egg ? `その日のやることを ぜんぶ終わらせた日が ${CONFIG.EGG_DAYS}日で うまれる` : st.id === 'baby' ? 'Lv.1（卵から うまれたとき）' : `Lv.${st.minLv}`} />
+            <Info label="育てた性格" value={egg ? '—（うまれる前）' : entry?.personality ? `${entry.personality}（${persona({ personality: entry.personality }).about}）` : '—'} />
+            <Info label="解放した日" value={entry?.date ? formatDate(entry.date) : '記録なし（この記録を始める前に解放）'} />
+          </dl>
+          <p className="mt-3 rounded-2xl bg-bg px-4 py-3 text-[length:calc(14px*var(--fs))] leading-relaxed">
+            <span className="mb-0.5 block text-xs font-bold text-sub">ひとこと</span>
+            {k.notes[st.id]}
+          </p>
+        </div>
+      )}
+    </Sheet>
   );
 }
 
@@ -619,38 +701,131 @@ function beforeNextSub(state: GameState) {
   return `Lv.${next.minLv - 1} にして 1Lv分のBPを持たせる。「成長」→「1Lv分 あげる」で ${next.secret ? '？？？（ひみつの姿）' : next.name}${grad} になる`;
 }
 
-/** キャラの性格。「驚き方を見てみる」でホームに行って、その性格のリアクションをする */
+/**
+ * キャラ（ver4 で作り直し）: いま育てている子の すがた・性格・好感度と、性格や好感度で セリフが どう変わるか。
+ * 「驚き方を見てみる」などを押すと ホームに行って、その性格のリアクションをする
+ */
 function CharaSettings({ goHome }: { goHome: () => void }) {
   const state = useGame();
   const chara = state.chara;
+  const kind = Rules.kindOf(chara);
   const p = persona(chara);
-  return (
-    <>
-      <Card className="!p-3.5">
-        {chara.hatched ? (
-          <>
-            <p className="text-sm">
-              <span className="text-sub">性格：</span>
-              <span className="font-black">{chara.personality}</span>
-            </p>
-            <p className="mt-0.5 text-xs text-sub">{p.about}</p>
-            <p className="mt-2 rounded-xl bg-bg px-3 py-2 text-sm">「{p.done.high[0]}」</p>
-            <MainButton
-              tone="blue"
-              className="mt-3 w-full !py-2.5 text-sm"
-              onClick={() => {
-                stage.enqueue([{ type: 'done', bp: 0 }], structuredClone(getState().chara), null);
-                goHome();
-              }}
-            >
-              驚き方を見てみる
-            </MainButton>
-          </>
-        ) : (
-          <p className="text-sm text-sub">性格は、うまれてからのお楽しみ。同じキャラでも、性格でセリフと驚き方が変わるよ。</p>
-        )}
+  const tier = tierOf(chara.affection);
+  const show = (e: GameEvent) => {
+    stage.enqueue([e], structuredClone(getState().chara), null);
+    goHome();
+  };
+
+  if (!chara.hatched) {
+    return (
+      <Card className="!p-4 text-center">
+        <CharaArt chara={chara} className="mx-auto w-[120px]" />
+        <p className="mt-2 text-sm text-sub">性格は、うまれてからのお楽しみ。同じキャラでも、性格で セリフと驚き方が 変わるよ。</p>
       </Card>
-    </>
+    );
+  }
+
+  const TIERS: { id: Tier; label: string }[] = [
+    { id: 'high', label: 'なかよし（♥70〜）' },
+    { id: 'mid', label: 'ふつう' },
+    { id: 'low', label: 'さみしい（♥40未満）' },
+  ];
+
+  return (
+    <div className="space-y-3 pb-6">
+      {/* すがた */}
+      <div
+        className="relative overflow-hidden rounded-[28px] px-4 pt-3 pb-4 text-center"
+        style={{ background: `linear-gradient(180deg, color-mix(in srgb, ${kind.color} 22%, var(--color-card)), var(--color-card))` }}
+      >
+        <CharaArt chara={chara} face="happy" className="mx-auto w-[150px]" />
+        <p className="mt-1 text-lg font-black">{Rules.charaName(chara)}</p>
+        <p className="text-xs font-bold text-sub">
+          {kind.forms[Rules.stageOf(chara).id] ?? kind.name}（{Rules.stageOf(chara).name}）・Lv.{chara.lv}
+        </p>
+        <div className="mt-1.5 flex justify-center">
+          <Hearts affection={chara.affection} className="text-base" />
+        </div>
+      </div>
+
+      {/* 性格 */}
+      <Card className="!p-3.5">
+        <h2 className="mb-2 text-[length:calc(15px*var(--fs))] font-black">性格</h2>
+        <div className="grid grid-cols-4 gap-1.5">
+          {CONFIG.PERSONALITIES.map((x) => {
+            const on = x === chara.personality;
+            return (
+              <span
+                key={x}
+                className={`rounded-full py-1.5 text-center text-xs font-bold ${on ? 'text-white shadow-[var(--shadow-soft)]' : 'bg-bg text-mute'}`}
+                style={on ? { background: kind.color } : undefined}
+                aria-current={on ? 'true' : undefined}
+              >
+                {x}
+              </span>
+            );
+          })}
+        </div>
+        <p className="mt-2 text-sm">
+          <span className="font-black">{chara.personality}</span>
+          <span className="text-sub"> … {p.about}</span>
+        </p>
+        <p className="mt-0.5 text-[length:calc(11px*var(--fs))] text-mute">性格は 卵ごとに ランダムで決まります（あとから変えられません）</p>
+      </Card>
+
+      {/* 好感度で変わる */}
+      <Card className="!p-3.5">
+        <h2 className="mb-1 text-[length:calc(15px*var(--fs))] font-black">タスクを終わらせたときの ひとこと</h2>
+        <p className="mb-2 text-xs text-sub">好感度で 驚き方が かわるよ</p>
+        <ul className="space-y-1.5">
+          {TIERS.map((t) => {
+            const on = t.id === tier;
+            return (
+              <li key={t.id} className={`rounded-2xl px-3 py-2 ${on ? 'border-2' : 'border-2 border-transparent bg-bg opacity-70'}`} style={on ? { borderColor: kind.color } : undefined}>
+                <span className="flex items-center justify-between text-[length:calc(11px*var(--fs))] font-bold text-sub">
+                  {t.label}
+                  {on && (
+                    <span className="rounded-full px-2 py-0.5 text-white" style={{ background: kind.color }}>
+                      いまはここ
+                    </span>
+                  )}
+                </span>
+                <span className="block text-sm">「{p.done[t.id][0]}」</span>
+              </li>
+            );
+          })}
+        </ul>
+      </Card>
+
+      {/* ほかのセリフ */}
+      <Card className="!p-3.5">
+        <h2 className="mb-2 text-[length:calc(15px*var(--fs))] font-black">こんなときは…</h2>
+        <dl className="space-y-1.5 text-sm">
+          {[
+            ['ぜんぶ終わった', p.allDone[0]],
+            ['できなかった', p.failed[0]],
+            ['BPをあげた', p.fed[0]],
+          ].map(([k, v]) => (
+            <div key={k} className="rounded-2xl bg-bg px-3 py-2">
+              <dt className="text-[length:calc(11px*var(--fs))] font-bold text-sub">{k}</dt>
+              <dd>「{v}」</dd>
+            </div>
+          ))}
+        </dl>
+      </Card>
+
+      <div className="grid grid-cols-3 gap-2">
+        <MainButton tone="blue" className="!px-1 !py-2.5 text-xs" onClick={() => show({ type: 'done', bp: 0 })}>
+          驚き方を見る
+        </MainButton>
+        <MainButton tone="white" className="!px-1 !py-2.5 text-xs" onClick={() => show({ type: 'failed' })}>
+          がっかりを見る
+        </MainButton>
+        <MainButton tone="white" className="!px-1 !py-2.5 text-xs" onClick={() => show({ type: 'talk' })}>
+          話しかける
+        </MainButton>
+      </div>
+    </div>
   );
 }
 

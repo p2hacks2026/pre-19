@@ -47,6 +47,7 @@ export function createInitialState(now = new Date()): GameState {
     history: [],
     party: [],
     away: [],
+    zukan: {},
     settings: { sound: true },
   };
 }
@@ -347,6 +348,30 @@ export function feed(state: GameState, amount: number): GameEvent[] {
     state.chara = newEgg(state.lastDate, Math.random, ownedKinds(state));
   }
   return events;
+}
+
+// ---------- 図鑑（ver4） ----------
+
+/** 図鑑のキー */
+export function zukanKey(kind: string, stageId: string) {
+  return `${kind}:${stageId}`;
+}
+
+/**
+ * いま持っている子（育てている子・なかま・家出中・これまでの子）が たどりついた姿を、図鑑に記録する。
+ * まだ記録していない姿だけ、date の日付で書きこむ（act のたびに呼ぶ）
+ */
+export function syncZukan(state: GameState, date: DateStr | null) {
+  state.zukan ??= {};
+  const all = [state.chara, ...state.party, ...state.away.map((a) => a.chara), ...state.history];
+  for (const c of all) {
+    const reached = c.hatched ? CONFIG.STAGES.filter((st) => st.minLv <= Math.max(c.lv, c.maxLv ?? 0)) : [CONFIG.STAGES[0]];
+    for (const st of reached) {
+      const key = zukanKey(c.kind, st.id);
+      if (state.zukan[key]) continue;
+      state.zukan[key] = { date, personality: c.personality, name: c.name };
+    }
+  }
 }
 
 // ---------- モンスター変更 ----------

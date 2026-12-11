@@ -157,7 +157,7 @@ function Routines() {
                   type="button"
                   onClick={() => setEditing(r)}
                   className={`flex h-[54px] w-full items-center gap-3 rounded-full border border-line bg-card pl-5 text-left shadow-[0_2px_4px_rgb(31_41_69/0.08)] transition-colors hover:bg-bg ${
-                    isToday && st !== 'done' ? 'pr-[86px]' : 'pr-5'
+                    isToday ? 'pr-[96px]' : 'pr-5'
                   }`}
                 >
                   <span className="tabular w-[46px] shrink-0 text-[length:calc(15px*var(--fs))] font-black text-blue-strong">{r.time ?? '—'}</span>
@@ -166,16 +166,23 @@ function Routines() {
                     <span className="block text-[length:calc(11px*var(--fs))] leading-tight font-bold text-mute">{repeatLabel(r.days)}</span>
                   </span>
                   <TagChip tag={r.tag} />
-                  {st === 'done' && <Icon name="check" className="size-4 text-ok" strokeWidth={2.4} />}
+                  {!isToday && st === 'done' && <Icon name="check" className="size-4 text-ok" strokeWidth={2.4} />}
                 </button>
-                {isToday && st !== 'done' && (
+                {isToday && (
+                  // ver4: 押す前は白い枠のボタン、押したら緑（はじめから緑だと「もう終わってる？」と迷うため）
                   <button
                     type="button"
+                    disabled={st === 'done'}
                     onClick={(e) => act((s) => Rules.setStatus(s, { type: 'routine', id: r.id }, 'done'), e.currentTarget.getBoundingClientRect())}
-                    aria-label={`「${r.name}」をできたにする`}
-                    className="absolute top-1/2 right-2 flex h-[38px] -translate-y-1/2 items-center gap-1 rounded-full bg-ok px-3 text-xs font-bold text-white shadow-[0_2px_6px_rgb(46_158_85/0.35)]"
+                    aria-label={st === 'done' ? `「${r.name}」はできた` : `「${r.name}」をできたにする`}
+                    aria-pressed={st === 'done'}
+                    className={`absolute top-1/2 right-2 flex h-[38px] -translate-y-1/2 items-center gap-1 rounded-full px-3 text-xs font-bold transition-colors active:scale-[0.97] ${
+                      st === 'done'
+                        ? 'bg-ok text-white shadow-[0_2px_6px_rgb(46_158_85/0.35)]'
+                        : 'border-2 border-line bg-card text-ink2 shadow-[0_1px_3px_rgb(31_41_69/0.08)] hover:border-ok hover:text-ok'
+                    }`}
                   >
-                    <Icon name="check" className="size-4" strokeWidth={2.4} />
+                    {st === 'done' && <Icon name="check" className="size-4" strokeWidth={2.4} />}
                     できた
                   </button>
                 )}
@@ -183,16 +190,19 @@ function Routines() {
             );
           })}
         </AnimatePresence>
-        <li>
-          <button
-            type="button"
-            onClick={() => setEditing('new')}
-            aria-label={`${WEEKDAYS[wd]}曜にルーティンを追加`}
-            className="h-[54px] w-full rounded-full border-2 border-dashed border-[#c9ceda] text-sm font-bold text-mute hover:bg-bg"
-          >
-            {list.length ? '' : 'まだありません。ここを押して追加'}
-          </button>
-        </li>
+        {/* ver4: 1件でもあるときは、文字のない点線の枠を出さない */}
+        {list.length === 0 && (
+          <li>
+            <button
+              type="button"
+              onClick={() => setEditing('new')}
+              aria-label={`${WEEKDAYS[wd]}曜にルーティンを追加`}
+              className="h-[54px] w-full rounded-full border-2 border-dashed border-[#c9ceda] text-sm font-bold text-mute hover:bg-bg"
+            >
+              まだありません。ここを押して追加
+            </button>
+          </li>
+        )}
       </ul>
 
       <MainButton className="mt-8 flex w-full items-center justify-center gap-1.5" onClick={() => setEditing('new')}>

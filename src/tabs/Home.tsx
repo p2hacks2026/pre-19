@@ -160,6 +160,12 @@ export function Home() {
     growScale = size / baseSize;
     growY = floor - size / 2 - (baseTop + baseSize / 2);
   }
+  // ver4: ふだんの画面では、完全体・最終形態からは もう少し大きく出す（キラキラが ボタンに かぶってもいい）。
+  // 上の ふきだしに 頭が隠れないように、おもに下へ大きくして、そのぶん Lvゲージとボタンを 下げる
+  const boost = grow ? 1 : (STAGE_BOOST[Rules.stageOf(look).id] ?? 1);
+  const boostY = (boost - 1) * baseSize * 0.3; // キャラを下げる量
+  const feetY = (boost - 1) * baseSize * 0.42 + boostY; // 足もと（影）が下がる量
+  const panelShift = Math.round((boost - 1) * baseSize * 0.8); // ゲージとボタンを下げる量
   const talk = () => {
     if (!stage.busy()) stage.enqueue([{ type: 'talk' }], structuredClone(state.chara), null);
   };
@@ -241,14 +247,14 @@ export function Home() {
         <motion.div
           className="absolute left-1/2 rounded-[50%] bg-[#1f2945]/15 blur-[3px]"
           style={{ width: px(91), height: px(13), marginLeft: px(-45.5), top: px(344) }}
-          animate={{ y: grow ? baseTop + baseSize / 2 + growY + (baseSize * growScale) / 2 - px(16) * growScale - px(344) : 0, scaleX: grow ? growScale * 0.75 : 1 }}
+          animate={{ y: grow ? baseTop + baseSize / 2 + growY + (baseSize * growScale) / 2 - px(16) * growScale - px(344) : feetY, scaleX: grow ? growScale * 0.75 : boost }}
           transition={{ type: 'spring', stiffness: 200, damping: 26 }}
           aria-hidden="true"
         />
         <motion.div
           className="absolute left-1/2"
           style={{ width: px(170), height: px(170), marginLeft: px(-85), top: px(190) }}
-          animate={{ scale: grow ? growScale : 1, y: grow ? growY : 0 }}
+          animate={{ scale: grow ? growScale : boost, y: grow ? growY : boostY }}
           transition={{ type: 'spring', stiffness: 200, damping: 26 }}
         >
           <CharaStage chara={look} face={face} onTap={talk} className="size-full" />
@@ -264,12 +270,12 @@ export function Home() {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.15 }}
             >
-              <div className="absolute inset-x-0 flex justify-center" style={{ top: px(366) }}>
+              <div className="absolute inset-x-0 flex justify-center" style={{ top: px(366) + panelShift }}>
                 <div className="flex flex-col items-center gap-1.5 rounded-2xl bg-card/85 px-3.5 py-2 shadow-[0_2px_8px_rgb(31_41_69/0.1)] backdrop-blur">
                   {look.hatched ? <LvGauge chara={look} /> : <EggGauge chara={look} />}
                 </div>
               </div>
-              <div className="absolute left-1/2 flex w-[300px] -translate-x-1/2 flex-col gap-2.5" style={{ top: px(448) }}>
+              <div className="absolute left-1/2 flex w-[300px] -translate-x-1/2 flex-col gap-2.5" style={{ top: px(448) + panelShift }}>
                 {look.hatched ? (
                   <BigButton icon="grow" onClick={() => setView('grow')}>
                     成長
@@ -371,6 +377,9 @@ function NameForm({ chara, onDone }: { chara: Chara; onDone: () => void }) {
     </form>
   );
 }
+
+/** ふだんのホームで、姿ごとに どれだけ大きく出すか（ver4） */
+const STAGE_BOOST: Partial<Record<string, number>> = { complete: 1.2, final: 1.32, ultimate: 1.4 };
 
 /** 画面の幅 ÷ 390（Figma の幅）。置き場所をこの倍率で拡大・縮小する */
 function useScale(ref: React.RefObject<HTMLElement | null>) {
@@ -1021,17 +1030,17 @@ async function playEvent(
       if (!look.hatched) {
         say(pick(SERIFS.egg));
         show(look, 'normal');
-        await charaCtl.react('wobble');
+        await charaCtl.react('wobble', { sound: 'taskDone' });
         return 'normal';
       }
       say(doneLine(look));
       show(look, low ? 'normal' : 'surprised');
-      await charaCtl.react(low ? P.motion.low : P.motion.done);
+      await charaCtl.react(low ? P.motion.low : P.motion.done, { sound: 'taskDone' }); // ver4: 完了の音はチームが えらんだ音
       return low ? 'normal' : 'surprised';
     case 'failed':
       say(look.hatched ? pick(P.failed) : pick(SERIFS.egg));
       show(look, 'sad');
-      await charaCtl.react(P.motion.failed);
+      await charaCtl.react(P.motion.failed, { sound: 'taskFail' }); // ver4: できなかった音
       return 'sad';
     case 'lateDone':
       say(look.hatched ? pick(P.lateDone) : SERIFS.lateEgg);

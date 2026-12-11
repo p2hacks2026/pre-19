@@ -14,7 +14,7 @@ import { useTheme } from './components/theme';
 import { checkDate, useGame } from './store';
 import { CalendarTab } from './tabs/CalendarTab';
 import { Home, HOME_TAB_EVENT } from './tabs/Home';
-import { Other } from './tabs/Other';
+import { Other, OTHER_TAB_EVENT } from './tabs/Other';
 import { RoutineTab } from './tabs/RoutineTab';
 import { Tasks } from './tabs/Tasks';
 
@@ -109,6 +109,8 @@ export function App() {
               onClick={() => {
                 // ホームにいるときに「ホーム」を押したら、開いているシートや成長画面をしまう
                 if (t.id === 'home' && tab === 'home') window.dispatchEvent(new Event(HOME_TAB_EVENT));
+                // ver4: その他タブ（設定の中など）にいるときに「その他」を押したら、その他の最初の画面に戻る
+                if (t.id === 'other' && tab === 'other') window.dispatchEvent(new Event(OTHER_TAB_EVENT));
                 setTab(t.id);
               }}
               aria-current={active ? 'page' : undefined}

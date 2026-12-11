@@ -30,6 +30,9 @@ const SOUND_FILES: Partial<Record<SoundName, string>> = {
   hatch: 'jingles_PIZZI02.mp3', // 孵化: 音階を上がっていく
   streak: 'confirmation_004.mp3', // 「〇日連続！」: キラキラ
   vanish: 'jingles_PIZZI11.mp3', // いなくなる: 下がっていく
+  // ver4: チームが えらんだ音（Notion「デバック・改善点ver4」に添付。Pixabay の無料素材）
+  taskDone: 'task-done.mp3', // タスク・ルーティン完了（soundshelfstudio「UI chime notification sound」）
+  taskFail: 'task-failed.mp3', // できなかった（lucadialessandro「alert sound」）
 };
 
 // [音の高さ(Hz), 長さ(秒)] の並び。高さ 0 は休み。ファイルがない音はこれで鳴らす
@@ -50,6 +53,8 @@ const SYNTH = {
   evolve2: [[392, 0.08], [523, 0.08], [659, 0.08], [784, 0.08], [1046, 0.3]],
   evolve3: [[523, 0.09], [659, 0.09], [784, 0.09], [1046, 0.09], [784, 0.09], [1046, 0.09], [1318, 0.09], [1568, 0.4]],
   evolve4: [[523, 0.1], [659, 0.1], [784, 0.1], [1046, 0.1], [1318, 0.1], [1568, 0.1], [2093, 0.5]],
+  taskDone: [[880, 0.08], [1318, 0.2]],
+  taskFail: [[392, 0.14], [330, 0.26]],
   crack: [[0, 0.01]], // 作る音（playCrack）
   poyo: [[0, 0.01]], // 作る音（playPoyo）
 } satisfies Record<string, [number, number][]>;

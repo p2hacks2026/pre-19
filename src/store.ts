@@ -48,6 +48,7 @@ export function act(fn: (draft: GameState) => GameEvent[] | void, origin?: DOMRe
   const before = structuredClone(state.chara);
   const draft = structuredClone(state);
   const events = fn(draft) || [];
+  Rules.syncZukan(draft, Rules.today(draft)); // ver4: 新しく解放した姿を図鑑に記録する
   state = draft;
   saveState(state);
   emit();

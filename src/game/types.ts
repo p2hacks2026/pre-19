@@ -75,6 +75,11 @@ export interface GameState {
   party: Chara[]; // なかま（いま育てていないキャラ）。モンスター変更で入れかえられる
   /** 家出中の子（ver3: 好感度0などで いなくなった子）。ぜんぶ終わらせた日が たまると帰ってくる */
   away: { chara: Chara; cleared: number; since: DateStr }[];
+  /**
+   * 図鑑（ver4）: 解放した姿の記録。キーは "<種類>:<段階>"（例 "mochidora:adult"）。
+   * date = 解放した日（ver4 より前に解放していた姿は null）、personality = そのとき育てていた子の性格
+   */
+  zukan: Record<string, ZukanEntry>;
   settings: {
     sound: boolean;
     vibrate?: boolean; // 震える（Android だけ。iPhone の Safari は対応していない）
@@ -83,6 +88,12 @@ export interface GameState {
     accent?: string; // アクセントの色（theme.ts の ACCENTS の id。'chara' = 育てている子の色）
     fontSize?: 'm' | 'l' | 'xl'; // 文字の大きさ
   };
+}
+
+export interface ZukanEntry {
+  date: DateStr | null;
+  personality: string;
+  name: string; // そのとき育てていた子の名前（つけていなければ空）
 }
 
 /** その日のやること1つ（ルーティンかタスク） */

@@ -335,3 +335,17 @@ describe('その日のやること', () => {
     expect(R.itemsForDay(s, DAY0).map((i) => i.name)).toEqual([CONFIG.LOGIN_NAME, '月曜だけ', '期限きょう']);
   });
 });
+
+describe('図鑑の記録（ver4）', () => {
+  it('卵・うまれた姿・進化した姿を、その日の日付と性格で記録する', () => {
+    const s = R.createInitialState(new Date(2026, 11, 12));
+    R.syncZukan(s, '2026-12-12');
+    expect(s.zukan[R.zukanKey(s.chara.kind, 'egg')]?.date).toBe('2026-12-12');
+    expect(s.zukan[R.zukanKey(s.chara.kind, 'baby')]).toBeUndefined();
+    Object.assign(s.chara, { hatched: true, lv: 6, maxLv: 6, personality: 'おっとり' });
+    R.syncZukan(s, '2026-12-15');
+    expect(s.zukan[R.zukanKey(s.chara.kind, 'egg')]?.date).toBe('2026-12-12'); // 前の記録は そのまま
+    expect(s.zukan[R.zukanKey(s.chara.kind, 'adult')]).toEqual({ date: '2026-12-15', personality: 'おっとり', name: '' });
+    expect(s.zukan[R.zukanKey(s.chara.kind, 'complete')]).toBeUndefined();
+  });
+});
