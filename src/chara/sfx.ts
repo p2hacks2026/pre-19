@@ -23,8 +23,10 @@ const SOUND_FILES: Partial<Record<SoundName, string>> = {
   wobble: 'drop_002.mp3', // 卵がゆれる・いやいや
   sad: 'jingles_PIZZI09.mp3', // できなかった・好感度が下がった（悲しすぎない、2音だけ下がる）
   party: 'jingles_STEEL10.mp3', // 全部達成: 上がっていく明るいメロディ
-  levelup: 'jingles_PIZZI10.mp3', // Lvアップ: レミファ#ソ↑
-  evolve: 'jingles_STEEL02.mp3', // 進化: 高くまで駆け上がる、いちばん豪華な音
+  levelup: 'jingles_SAX10.mp3', // Lvアップ（ver3 で変えた）: サックスで 低い音から高い音へ 5音かけ上がる
+  evolve: 'jingles_STEEL02.mp3', // 進化（成体になる）: 高くまで駆け上がる
+  evolve2: 'jingles_SAX02.mp3', // 完全体になる（ver3）: サックスで2オクターブ近く かけ上がる
+  evolve3: 'jingles_STEEL07.mp3', // 最終形態になる（ver3）: 長めの はなやかなメロディ
   hatch: 'jingles_PIZZI02.mp3', // 孵化: 音階を上がっていく
   streak: 'confirmation_004.mp3', // 「〇日連続！」: キラキラ
   vanish: 'jingles_PIZZI11.mp3', // いなくなる: 下がっていく
@@ -45,6 +47,11 @@ const SYNTH = {
   hatch: [[392, 0.06], [523, 0.06], [784, 0.06], [1046, 0.06], [1318, 0.28]],
   vanish: [[523, 0.12], [440, 0.12], [349, 0.12], [262, 0.4]],
   boop: [[330, 0.08]],
+  evolve2: [[392, 0.08], [523, 0.08], [659, 0.08], [784, 0.08], [1046, 0.3]],
+  evolve3: [[523, 0.09], [659, 0.09], [784, 0.09], [1046, 0.09], [784, 0.09], [1046, 0.09], [1318, 0.09], [1568, 0.4]],
+  evolve4: [[523, 0.1], [659, 0.1], [784, 0.1], [1046, 0.1], [1318, 0.1], [1568, 0.1], [2093, 0.5]],
+  crack: [[0, 0.01]], // 作る音（playCrack）
+  poyo: [[0, 0.01]], // 作る音（playPoyo）
 } satisfies Record<string, [number, number][]>;
 
 export type SoundName = keyof typeof SYNTH;
@@ -55,6 +62,13 @@ const broken = new Set<string>();
 
 export function playSound(name: SoundName, force = false) {
   if (!force && !getState().settings.sound) return;
+  if (name === 'evolve4') {
+    // 超最終形態（ver3）: 「シュワーン」と上がる音 → はなやかなメロディ → サックスのかけ上がり を重ねる、いちばん豪華な音
+    playFile('jingles_HIT15.mp3', 'evolve4');
+    setTimeout(() => playFile('jingles_STEEL07.mp3', 'evolve3'), 450);
+    setTimeout(() => playFile('jingles_SAX02.mp3', 'evolve2'), 1500);
+    return;
+  }
   const file = SOUND_FILES[name];
   if (file && !broken.has(file)) {
     playFile(file, name);
@@ -108,10 +122,9 @@ function playFile(file: string, name: SoundName, rate = 1) {
 }
 
 function playSynth(name: SoundName) {
-  if (name === 'munch') {
-    playMunch();
-    return;
-  }
+  if (name === 'munch') return playMunch();
+  if (name === 'crack') return playCrack();
+  if (name === 'poyo') return playPoyo();
   playSynthNotes(SYNTH[name]);
 }
 
@@ -132,6 +145,69 @@ function playSynthNotes(notes: [number, number][], type: OscillatorType = 'trian
   } catch {
     // 音が出せない環境では何もしない
   }
+}
+
+/** 卵の殻が割れる音（ver3）: 「パキッ… パキパキッ」と 短いノイズを何回か */
+function playCrack(big = true) {
+  try {
+    const c = audio();
+    let t = c.currentTime + 0.01;
+    const hits = big ? [0, 0.16, 0.24, 0.3, 0.42] : [0, 0.12];
+    for (const [i, dt] of hits.entries()) crackle(c, t + dt, 2200 + i * 500, i === hits.length - 1 ? 0.09 : 0.05);
+  } catch {
+    // 何もしない
+  }
+}
+
+/** ノイズを高い音だけ通して、すぐ消す（殻のかけらの「パキッ」） */
+function crackle(c: AudioContext, start: number, freq: number, dur: number) {
+  const len = Math.ceil(c.sampleRate * dur);
+  const buf = c.createBuffer(1, len, c.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  const f = c.createBiquadFilter();
+  f.type = 'bandpass';
+  f.frequency.value = freq;
+  f.Q.value = 1.2;
+  const g = c.createGain();
+  g.gain.value = 0.9;
+  src.connect(f).connect(g).connect(c.destination);
+  src.start(start);
+}
+
+/** 小さく「パキッ」（卵にひびが入った日） */
+export function playSmallCrack() {
+  if (!getState().settings.sound) return;
+  playCrack(false);
+}
+
+/** キャラをさわったときの「ぽよ」（ver3）: やわらかい音が ぽよんと上がって少し下がる、を2回 */
+function playPoyo() {
+  try {
+    const c = audio();
+    const t = c.currentTime + 0.01;
+    boing(c, t, 330, 620, 470, 0.16);
+    boing(c, t + 0.15, 400, 700, 560, 0.18);
+  } catch {
+    // 何もしない
+  }
+}
+
+function boing(c: AudioContext, start: number, from: number, peak: number, end: number, dur: number) {
+  const osc = c.createOscillator();
+  const g = c.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(from, start);
+  osc.frequency.exponentialRampToValueAtTime(peak, start + dur * 0.35);
+  osc.frequency.exponentialRampToValueAtTime(end, start + dur);
+  g.gain.setValueAtTime(0.0001, start);
+  g.gain.exponentialRampToValueAtTime(0.22, start + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+  osc.connect(g).connect(c.destination);
+  osc.start(start);
+  osc.stop(start + dur + 0.02);
 }
 
 /** もぐもぐ: 「はむっ」と かぶりつく音を3回 → 「おいしい♪」と2音上がる */

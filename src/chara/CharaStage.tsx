@@ -196,13 +196,18 @@ interface Mark {
 // ---------- 外から呼ぶもの ----------
 
 let api: {
-  react: (name: ReactionName) => Promise<void>;
+  react: (name: ReactionName, opts?: ReactOpts) => Promise<void>;
   mark: (text: string, type?: MarkType) => void;
   confetti: (count?: number) => void;
 } | null = null;
 
+/** sound: 動きの音のかわりに鳴らす音（null = 鳴らさない） */
+interface ReactOpts {
+  sound?: SoundName | null;
+}
+
 export const charaCtl = {
-  react: (name: ReactionName) => api?.react(name) ?? Promise.resolve(),
+  react: (name: ReactionName, opts?: ReactOpts) => api?.react(name, opts) ?? Promise.resolve(),
   mark: (text: string, type?: MarkType) => api?.mark(text, type),
   confetti: (count?: number) => api?.confetti(count),
 };
@@ -260,9 +265,10 @@ export function CharaStage({
     api = {
       mark,
       confetti: confettiFn,
-      async react(name) {
+      async react(name, opts) {
         const r: Reaction = REACTIONS[name];
-        if (r.sound) playSound(r.sound);
+        const sound = opts && 'sound' in opts ? opts.sound : r.sound;
+        if (sound) playSound(sound);
         if (r.mark) mark(r.mark[0], r.mark[1]);
         if (r.confetti) confettiFn(r.confetti);
         const el = moverRef.current;
@@ -274,7 +280,14 @@ export function CharaStage({
           return wait(Math.min(r.duration * 1000, 300));
         }
         el.style.opacity = '';
-        await animate(el, r.frames, { duration: r.duration, times: r.times, ease: r.ease ?? 'easeOut' });
+        // ver3（ラグ対策）: 画面が止まっていても、動きの長さ＋少しで かならず先に進む
+        const anim = animate(el, r.frames, { duration: r.duration, times: r.times, ease: r.ease ?? 'easeOut' });
+        await Promise.race([anim, wait(r.duration * 1000 + 600)]);
+        try {
+          anim.complete(); // 終わっていなければ、終わりの形にする
+        } catch {
+          // 何もしない
+        }
         if (!r.keep) {
           // 次の動きのために、もとの形にもどす
           el.style.transform = '';

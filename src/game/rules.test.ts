@@ -162,10 +162,13 @@ describe('成長（BP → Lv → 姿）', () => {
   });
 
   it('段階は 卵 → 幼体 → 成体 → 完全体 → 最終形態（いちばん豪華なのが最終形態）', () => {
-    expect(CONFIG.STAGES.map((x) => x.name)).toEqual(['卵', '幼体', '成体', '完全体', '最終形態']);
+    expect(CONFIG.STAGES.filter((x) => !x.secret).map((x) => x.name)).toEqual(['卵', '幼体', '成体', '完全体', '最終形態']);
     expect(R.stageOf({ hatched: true, lv: CONFIG.STAGES[3].minLv }).id).toBe('complete');
     expect(R.stageOf({ hatched: true, lv: CONFIG.STAGES[4].minLv }).id).toBe('final');
     expect(R.stageOf({ hatched: false, lv: 0 }).id).toBe('egg');
+    // Lv50 は ひみつの「超最終形態」（ver3）
+    expect(R.stageOf({ hatched: true, lv: 50 }).id).toBe('ultimate');
+    expect(CONFIG.STAGES.find((x) => x.id === 'ultimate')!.secret).toBe(true);
   });
 });
 
@@ -267,6 +270,25 @@ describe('サボったとき（好感度）', () => {
     let ev: ReturnType<typeof day> = [];
     for (let i = 0; i < 20 && s.chara.hatched; i++) ev = day(s, 1);
     expect(ev.at(-1)).toMatchObject({ type: 'left', reason: 'affection' });
+  });
+
+  it('いなくなった子は家出する。ぜんぶ終わらせた日が7日たまると改心して なかまに帰ってくる（ver3）', () => {
+    const s = hatched(30);
+    s.dayOffset = 2;
+    R.advanceTo(s, R.today(s, NOW));
+    expect(s.away).toHaveLength(1);
+    expect(s.away[0].chara.lv).toBe(30);
+    // 新しい卵の3日（ぜんぶ終わらせる）＋ 4日
+    const evs = [];
+    for (let i = 0; i < CONFIG.RETURN_AFTER_CLEAR_DAYS; i++) {
+      R.login(s, NOW);
+      for (const r of s.routines) R.setStatus(s, { type: 'routine', id: r.id }, 'done', NOW);
+      s.dayOffset += 1;
+      evs.push(...R.advanceTo(s, R.today(s, NOW)));
+    }
+    expect(evs.filter((e) => e.type === 'returned')).toHaveLength(1);
+    expect(s.away).toHaveLength(0);
+    expect(s.party.at(-1)).toMatchObject({ lv: 30, affection: CONFIG.AFFECTION_RETURN, returned: true });
   });
 
   it('全部できた日は好感度が少しもどる（最大をこえない）', () => {

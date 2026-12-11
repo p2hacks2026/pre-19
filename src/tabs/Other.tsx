@@ -219,6 +219,27 @@ function Party({ goHome }: { goHome: () => void }) {
           </ul>
         </>
       )}
+      {state.away.length > 0 && (
+        // ver3: 家出中の子（ぜんぶ終わらせた日が たまると 改心して帰ってくる）
+        <div className="mt-3 rounded-2xl border border-dashed border-line px-3 py-2">
+          <p className="text-xs font-bold text-sub">家出中の子（改心したら 帰ってくるかも…？）</p>
+          <ul className="mt-1.5 space-y-1.5">
+            {state.away.map((a, i) => (
+              <li key={i} className="flex items-center gap-3 text-sm">
+                <div className="opacity-40 [filter:grayscale(1)]">
+                  <CharaArt chara={a.chara} face="sad" className="size-10 shrink-0" />
+                </div>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-bold">{Rules.charaName(a.chara)}</span>
+                  <span className="block text-xs text-sub">
+                    ぜんぶ終わらせた日 {a.cleared} / {CONFIG.RETURN_AFTER_CLEAR_DAYS}日
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </Card>
   );
 }
@@ -304,11 +325,12 @@ function History({ back }: { back: () => void }) {
 
 // ---------- 設定 ----------
 
-type Section = 'profile' | 'chara' | 'look' | 'sound' | 'data' | 'help' | 'demo';
+type Section = 'profile' | 'chara' | 'zukan' | 'look' | 'sound' | 'data' | 'help' | 'demo';
 
 const SECTIONS: { id: Section; label: string; sub: string; icon: IconName }[] = [
   { id: 'profile', label: 'プロフィール', sub: 'あなたの名前・キャラの名前', icon: 'pencil' },
   { id: 'chara', label: 'キャラ', sub: '性格と驚き方', icon: 'star' },
+  { id: 'zukan', label: '図鑑', sub: '5キャラの すべての姿', icon: 'egg' },
   { id: 'look', label: '見た目', sub: 'ライト・ダーク、色、文字の大きさ', icon: 'gear' },
   { id: 'sound', label: '音とバイブ', sub: '効果音・スマホのふるえ', icon: 'clock' },
   { id: 'data', label: 'データ', sub: '書き出し・読み込み・全部消す', icon: 'copy' },
@@ -326,6 +348,7 @@ function Settings({ back, goHome, restart }: { back: () => void; goHome: () => v
         <PageTitle back={{ label: '設定', onClick: () => setSection(null) }}>{cur.label}</PageTitle>
         {cur.id === 'profile' && <ProfileSettings />}
         {cur.id === 'chara' && <CharaSettings goHome={goHome} />}
+        {cur.id === 'zukan' && <Zukan />}
         {cur.id === 'look' && <LookSettings />}
         {cur.id === 'sound' && <SoundSettings />}
         {cur.id === 'data' && <DataSettings restart={restart} />}
@@ -415,6 +438,7 @@ function SoundSettings() {
 function HelpPage() {
   const C = CONFIG;
   const stages = C.STAGES.slice(1)
+    .filter((x) => !x.secret)
     .map((x) => `${x.name}（Lv.${x.minLv}〜）`)
     .join(' → ');
   return (
@@ -443,6 +467,7 @@ function HelpPage() {
         <p className="mt-2">姿: 卵（{C.EGG_DAYS}日 ぜんぶ終わらせると うまれる）→ {stages}</p>
         <p className="mt-1 text-xs text-sub">
           完全体まで育てると「なかま」に入り、新しい卵がもらえます。なかまの子は いつでも交代でき、育てつづけると最終形態になります。Lvは下がりません。
+          最終形態のさらに先にも、ひみつの姿が あるみたい…？（設定の「図鑑」で「？？？」になっています）
         </p>
       </HelpCard>
 
@@ -455,6 +480,9 @@ function HelpPage() {
         </p>
         <p className="mt-2">
           好感度が <b>0</b> になるか、1つもやらない日（アプリを開かない日）が <b>{C.LEAVE_AFTER_ZERO_DAYS}日つづく</b> と、キャラは いなくなってしまいます（新しい卵から）。
+        </p>
+        <p className="mt-1">
+          でも、いなくなった子は 家出しているだけ。その日のやることを ぜんぶ終わらせた日が <b>{C.RETURN_AFTER_CLEAR_DAYS}日</b> たまると、改心して「なかま」に帰ってきます（好感度 {C.AFFECTION_RETURN} から）。
         </p>
         <p className="mt-1 text-xs text-sub">
           ハート5こ＝{C.AFFECTION_MAX}。70以上は「なかよし」、40より下は「さみしい」で、驚き方が そっけなくなります。卵の間にやり残すと、卵が割れます。
@@ -519,6 +547,67 @@ function DemoSettings({ goHome, restart }: { goHome: () => void; restart: () => 
   );
 }
 
+/**
+ * 図鑑（ver3）: 5キャラの 卵〜最終形態と、ひみつの超最終形態（Lv50）。
+ * 超最終形態は、その種類を Lv50 まで育てるまで「？？？」（かげだけ）。成長画面のロードマップには出さない
+ */
+function Zukan() {
+  const state = useGame();
+  const all = [state.chara, ...state.party, ...state.history, ...state.away.map((a) => a.chara)];
+  const best = (kind: string) => Math.max(0, ...all.filter((c) => c.kind === kind && c.hatched).map((c) => c.maxLv ?? c.lv));
+  return (
+    <div className="space-y-3 pb-6">
+      <p className="text-xs text-sub">育てたことのある姿には ✓ がつきます。いちばん右は ひみつの姿…</p>
+      {CONFIG.CHARA_KINDS.map((k) => {
+        const lv = best(k.id);
+        return (
+          <Card key={k.id} className="!p-3.5">
+            <p className="mb-2 flex items-center gap-2 font-black">
+              <span className="size-3 rounded-full" style={{ background: k.color }} />
+              {k.name}
+              <span className="text-xs font-bold text-mute">（{k.egg}）</span>
+            </p>
+            <ul className="grid grid-cols-3 gap-2">
+              {CONFIG.STAGES.map((st) => {
+                const egg = st.id === 'egg';
+                const seen = egg ? all.some((c) => c.kind === k.id) : lv >= st.minLv;
+                const hidden = st.secret && !seen;
+                const chara = { ...Rules.newEgg(state.lastDate), kind: k.id, hatched: !egg, lv: st.minLv, maxLv: st.minLv };
+                return (
+                  <li key={st.id} className="relative flex flex-col items-center rounded-2xl bg-bg px-1 pt-1.5 pb-2 text-center">
+                    {seen && !egg && (
+                      <span className="absolute top-1 right-1 grid size-5 place-items-center rounded-full bg-ok text-white" aria-label="育てたことがある">
+                        <Icon name="check" className="size-3" strokeWidth={2.6} />
+                      </span>
+                    )}
+                    {hidden ? (
+                      // ひみつ: 絵は見せず、かげの中に「？」だけ（ブラウザで画像を開いても見えないよう、絵は読み込まない）
+                      <div className="grid size-[84px] place-items-center" aria-hidden="true">
+                        <span className="grid size-[70px] place-items-center rounded-full bg-gradient-to-b from-[#3a4366] to-[#1f2945] text-[34px] font-black text-[#ffd66e] shadow-[0_0_0_4px_rgb(255_214_110/0.35)]">
+                          ？
+                        </span>
+                      </div>
+                    ) : (
+                      <CharaArt chara={chara} className="w-[84px]" />
+                    )}
+                    <span className="mt-0.5 text-[length:calc(11px*var(--fs))] font-bold text-sub">
+                      {hidden ? '？？？' : st.name}
+                      {!egg && <span className="tabular"> Lv{st.minLv}〜</span>}
+                    </span>
+                    <span className="text-[length:calc(12px*var(--fs))] leading-tight font-black">
+                      {egg ? k.egg : hidden ? '？？？' : (k.forms[st.id] ?? k.name)}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
+        );
+      })}
+    </div>
+  );
+}
+
 /** 「次の姿の手前まで」の説明 */
 function beforeNextSub(state: GameState) {
   const c = state.chara;
@@ -527,7 +616,7 @@ function beforeNextSub(state: GameState) {
   const next = CONFIG.STAGES[idx + 1];
   if (!next) return 'もう最終形態です';
   const grad = next.id === CONFIG.GRADUATE_STAGE ? '（卒業）' : '';
-  return `Lv.${next.minLv - 1} にして 1Lv分のBPを持たせる。「成長」→「1Lv分 あげる」で ${next.name}${grad} になる`;
+  return `Lv.${next.minLv - 1} にして 1Lv分のBPを持たせる。「成長」→「1Lv分 あげる」で ${next.secret ? '？？？（ひみつの姿）' : next.name}${grad} になる`;
 }
 
 /** キャラの性格。「驚き方を見てみる」でホームに行って、その性格のリアクションをする */

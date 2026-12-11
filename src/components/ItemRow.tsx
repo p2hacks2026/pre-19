@@ -13,13 +13,15 @@
 import { animate, motion, useMotionValue, useTransform } from 'motion/react';
 import { useRef, type ReactNode } from 'react';
 import type { Status } from '../game/types';
+import { fx } from '../chara/fx';
 import { Icon } from './icons';
 import { TagChip } from './ui';
 
 // ver2: ちょっとさわっただけで決まってしまうので、しっかり動かしたときだけ決まるようにした
-const SWIPE = 120; // これ以上動かしたら決定（px）。色が濃くなりきって、文字が大きくなったら決まる
-const FLICK_MIN = 70; // はらって決めるときも、最低これだけは動かす（px）
-const FLICK = 900; // これより速くはらったら決定（px/秒）
+// ver3: 右スワイプの反応が悪かったので、行が指にぴったりついてくるようにして、決まる距離を少し短くした
+const SWIPE = 90; // これ以上動かしたら決定（px）。色が濃くなりきって、文字が大きくなったら決まる
+const FLICK_MIN = 50; // はらって決めるときも、最低これだけは動かす（px）
+const FLICK = 600; // これより速くはらったら決定（px/秒）
 
 export function ItemRow({
   name,
@@ -31,6 +33,7 @@ export function ItemRow({
   late = false,
   busy = false,
   locked = false,
+  rightOnly = false,
 }: {
   name: string;
   tag: string;
@@ -46,6 +49,8 @@ export function ItemRow({
   busy?: boolean;
   /** いつも変えられない（ログインなど） */
   locked?: boolean;
+  /** 右（完了）にしか動かせない（ログイン） */
+  rightOnly?: boolean;
 }) {
   const x = useMotionValue(0);
   const rowRef = useRef<HTMLDivElement>(null);
@@ -60,8 +65,9 @@ export function ItemRow({
   const failed = status === 'failed';
   // 動かせる向き: まだ → 左右どちらも、できなかった → 右（完了）だけ、完了 → 動かせない
   const canRight = !!onStatus && !locked && !done;
-  const canLeft = !!onStatus && !locked && status === 'todo' && !late;
-  const canSwipe = (canRight || canLeft) && !busy;
+  const canLeft = !!onStatus && !locked && !rightOnly && status === 'todo' && !late;
+  // リアクション中（busy）も動かせるが、決まらずに もどる（「まってね」と出す。ver3: 反応しないと バグに見えるため）
+  const canSwipe = canRight || canLeft;
 
   const fire = (next: Status) => {
     const el = rowRef.current;
@@ -110,7 +116,7 @@ export function ItemRow({
         ref={rowRef}
         drag={canSwipe ? 'x' : false}
         dragConstraints={{ left: 0, right: 0 }}
-        dragElastic={{ left: canLeft ? 0.75 : 0.08, right: canRight ? 0.75 : 0.08 }}
+        dragElastic={{ left: canLeft ? 1 : 0.08, right: canRight ? 1 : 0.08 }}
         dragMomentum={false}
         dragDirectionLock
         style={{ x }}
@@ -119,6 +125,11 @@ export function ItemRow({
           // 指の動きではなく、行が実際に動いた量で決める（ちょっとさわっただけでは決まらない）
           const dx = x.get();
           const v = x.getVelocity();
+          if (busy) {
+            if (Math.abs(dx) > 30 && rowRef.current) fx.floatText('リアクション中… ちょっとまってね', rowRef.current.getBoundingClientRect());
+            animate(x, 0, { type: 'spring', stiffness: 500, damping: 35 });
+            return;
+          }
           if (canRight && (dx > SWIPE || (dx > FLICK_MIN && v > FLICK))) void slideAndFire('done', 1);
           else if (canLeft && (dx < -SWIPE || (dx < -FLICK_MIN && v < -FLICK))) void slideAndFire('failed', -1);
           else animate(x, 0, { type: 'spring', stiffness: 500, damping: 35 });

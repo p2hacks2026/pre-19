@@ -5,12 +5,14 @@
 // 仕様: Notion「アプリ仕様まとめ（キャラ育成Todo）」
 // =============================================================
 
-export type StageId = 'egg' | 'baby' | 'adult' | 'final' | 'complete';
+export type StageId = 'egg' | 'baby' | 'adult' | 'final' | 'complete' | 'ultimate';
 
 export interface Stage {
   id: StageId;
   name: string;
   minLv: number;
+  /** ひみつの段階。成長画面のロードマップには出さない（図鑑では「？？？」） */
+  secret?: boolean;
 }
 
 export interface CharaKind {
@@ -18,6 +20,8 @@ export interface CharaKind {
   name: string;
   color: string; // アプリのメインカラー（Figma「キャラデザまとめ」）
   egg: string; // 卵の呼び方（模様の色が、生まれる種類のヒント）
+  /** 姿ごとの名前（Figma「キャラデザまとめ v2」。図鑑に出す。2段階目からの名前は仮） */
+  forms: Partial<Record<StageId, string>>;
 }
 
 export const CONFIG = {
@@ -49,6 +53,8 @@ export const CONFIG = {
     { id: 'adult', name: '成体', minLv: 6 },
     { id: 'complete', name: '完全体', minLv: 15 },
     { id: 'final', name: '最終形態', minLv: 25 },
+    // ver3: Figma「キャラデザまとめ v2」の Lv50案。ひみつの姿（ロードマップには出さず、図鑑では「？？？」）
+    { id: 'ultimate', name: '超最終形態', minLv: 50, secret: true },
   ] as Stage[],
 
   // 3段階目（完全体）まで育てると「卒業」して、新しい卵がもらえる（12/11 決定）。
@@ -65,6 +71,9 @@ export const CONFIG = {
   AFFECTION_DOWN_MAX: 40,
   // 1つもやらない日（アプリも開かない日）がこの日数つづくと、好感度に関係なく いなくなる
   LEAVE_AFTER_ZERO_DAYS: 2,
+  // いなくなった子は「家出」して、ぜんぶ終わらせた日がこの日数たまると 改心して帰ってくる（なかまに入る。ver3）
+  RETURN_AFTER_CLEAR_DAYS: 7,
+  AFFECTION_RETURN: 50, // 帰ってきたときの好感度
 
   // 連続日数の「きりのいい数字」（12/11 決定: もっと褒める）。この日数になった日は 特別な演出とセリフ
   // ここにない数でも、100日ごとは きりのいい数字にする
@@ -76,11 +85,26 @@ export const CONFIG = {
   // キャラの種類（Figma「キャラデザまとめ（5キャラ・進化）」）。絵は public/images/chara/<id>/
   // 何が生まれるかはランダム（ルーレットの演出で卵が選ばれる。12/11 決定）
   CHARA_KINDS: [
-    { id: 'mochidora', egg: '赤い卵', name: 'モチドラ', color: '#FF8F82' },
-    { id: 'cookie', egg: '黄色い卵', name: 'クッキー', color: '#D9A066' },
-    { id: 'mokumoku', egg: '青い卵', name: 'モクモク', color: '#5C9DEB' },
-    { id: 'mochikko', egg: '緑の卵', name: 'もちっこ', color: '#5BBF95' },
-    { id: 'tsunokko', egg: '紫の卵', name: 'ツノッコ', color: '#9C8CF0' },
+    {
+      id: 'mochidora', egg: '赤い卵', name: 'モチドラ', color: '#FF8F82',
+      forms: { baby: 'モチドラ', adult: 'モチドラゴ', complete: 'モチドラゴン', final: 'モチリュウオウ', ultimate: 'モチリュウテイ' },
+    },
+    {
+      id: 'cookie', egg: '黄色い卵', name: 'クッキー', color: '#D9A066',
+      forms: { baby: 'クッキー', adult: 'アイシー', complete: 'プリンスクッキー', final: 'キングクッキー', ultimate: 'エンペラークッキー' },
+    },
+    {
+      id: 'mokumoku', egg: '青い卵', name: 'モクモク', color: '#5C9DEB',
+      forms: { baby: 'モクモク', adult: 'モクモックン', complete: 'ニジモック', final: 'テンクウモック', ultimate: 'テンカイモック' },
+    },
+    {
+      id: 'mochikko', egg: '緑の卵', name: 'もちっこ', color: '#5BBF95',
+      forms: { baby: 'もちっこ', adult: 'はっぱっこ', complete: 'はなっこ', final: 'もりのぬし', ultimate: 'せかいじゅのぬし' },
+    },
+    {
+      id: 'tsunokko', egg: '紫の卵', name: 'ツノッコ', color: '#9C8CF0',
+      forms: { baby: 'ツノッコ', adult: 'ツノリン', complete: 'ユニツノ', final: 'ペガツノ', ultimate: 'セイントペガツノ' },
+    },
   ] as CharaKind[],
 
   // 性格（12/11 決定: 同じキャラでも性格でセリフと驚き方が変わる）。卵ごとにランダム

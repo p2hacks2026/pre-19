@@ -30,6 +30,11 @@ export const SERIFS = {
   newEgg: '（新しい卵がとどいた！）',
   left: (name: string, reason: 'affection' | 'zero') =>
     reason === 'zero' ? `${name}は ずっと ひとりぼっちで… どこかへ行ってしまった…` : `${name}は 愛想をつかして いなくなってしまった…`,
+  // ver3: いなくなったあとの ひとこと（家出しているだけ。ぜんぶ終わらせた日が7日たまると帰ってくる）
+  leftHint: (name: string) => `…${name}が 改心したら、また会えるかも…？（その日のやることを ぜんぶ終わらせた日が ${CONFIG.RETURN_AFTER_CLEAR_DAYS}日たまると…）`,
+  returned: (name: string) => `${name}が 帰ってきた！「…ただいま。もう いなくならないよ」 なかまに入ったよ`,
+  /** 卵がかえったとき、名前をきく */
+  askName: 'うまれた子に 名前をつけてあげよう！',
   graduate: (name: string) => `${name}は 完全体まで育った！ なかまに入ったよ。新しい卵がとどくみたい…！`,
 };
 
@@ -202,13 +207,15 @@ export function doneLine(chara: Pick<Chara, 'personality' | 'affection'>): strin
 }
 
 /** 時間帯で変わるあいさつ（好感度が低いと さみしそう） */
-export function greeting(chara: Chara, hour = new Date().getHours()): string {
+export function greeting(chara: Chara, userName = '', hour = new Date().getHours()): string {
   if (!chara.hatched) return SERIFS.egg[0];
   const p = persona(chara);
   if (tierOf(chara.affection) === 'low') return p.lonely;
-  if (hour >= 5 && hour < 11) return p.greet[0];
-  if (hour >= 11 && hour < 17) return p.greet[1];
-  return p.greet[2];
+  // ver3: はじめに つけた あなたの名前で呼ぶ
+  const call = userName ? `${userName}、` : '';
+  if (hour >= 5 && hour < 11) return call + p.greet[0];
+  if (hour >= 11 && hour < 17) return call + p.greet[1];
+  return call + p.greet[2];
 }
 
 export function pick<T>(list: T[]): T {

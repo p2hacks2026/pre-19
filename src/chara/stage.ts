@@ -25,12 +25,14 @@ interface StageState {
   playing: boolean;
   /** その日はじめて開いたときの「〇日連続！」の演出。null なら出さない */
   banner: { streak: number } | null;
+  /** 卵がかえった → 名前をつける画面を出す（ver3） */
+  naming: boolean;
 }
 
 /** まとめて押したとき、ためておくのは最後の1つだけでいいもの */
 const CHATTY = new Set<GameEvent['type']>(['done', 'failed', 'lateDone', 'talk']);
 
-let s: StageState = { queue: [], look: null, message: '', playing: false, banner: null };
+let s: StageState = { queue: [], look: null, message: '', playing: false, banner: null, naming: false };
 const listeners = new Set<() => void>();
 
 function set(patch: Partial<StageState>) {
@@ -63,9 +65,10 @@ export const stage = {
   setMessage: (message: string) => set({ message }),
   setPlaying: (playing: boolean) => set({ playing }),
   setBanner: (banner: StageState['banner']) => set({ banner }),
+  setNaming: (naming: boolean) => set({ naming }),
   /** キャラがリアクションしている途中か（終わるまで次の「完了」を押せない） */
   busy: () => s.playing || s.queue.length > 0,
-  reset: () => set({ queue: [], look: null, message: '', playing: false, banner: null }),
+  reset: () => set({ queue: [], look: null, message: '', playing: false, banner: null, naming: false }),
 };
 
 export function useStage(): StageState {

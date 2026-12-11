@@ -1,12 +1,13 @@
 // =============================================================
 // CharaArt.tsx  キャラの絵
 //
-// 絵は Figma「キャラデザまとめ（5キャラ・進化）」から書き出したもの。
+// 絵は Figma「キャラデザまとめ v2（豪華な進化）」から書き出したもの（ver3 で差し替え。卵だけ前のまま）。
 //   卵:     public/images/chara/<種類>/egg-<ひびの数 0〜2>.png
 //   うまれたあと: public/images/chara/<種類>/<段階>-<表情>.png
 //   種類: mochidora / cookie / mokumoku / mochikko / tsunokko（config.ts の CHARA_KINDS）
-//   段階: baby（幼体）/ adult（成体）/ complete（完全体）/ final（最終形態・いちばん豪華）
-//   表情: normal（ふつう）/ surprised（びっくり）/ sad（がっかり）
+//   段階: baby（幼体）/ adult（成体）/ complete（完全体）/ final（最終形態）/ ultimate（超最終形態・Lv50・ひみつ）
+//   表情: normal（ふつう）/ happy（うれしい）/ surprised（びっくり）/ sad（がっかり）
+//         ultimate は normal と surprised だけ（ほかの表情は normal を出す）
 // 絵が見つからないときは、下の SVG（仮の絵）を出す。
 // =============================================================
 
@@ -15,12 +16,13 @@ import { CONFIG, type StageId } from '../game/config';
 import { kindOf, stageOf } from '../game/rules';
 import type { Chara } from '../game/types';
 
-export type Face = 'normal' | 'surprised' | 'sad';
+export type Face = 'normal' | 'happy' | 'surprised' | 'sad';
 
 const missing = new Set<string>(); // 見つからなかった絵（何度も読みに行かない）
 
 export function charaSrc(kindId: string, stageId: StageId, face: Face, eggDays = 0) {
-  const file = stageId === 'egg' ? `egg-${Math.min(Math.max(eggDays, 0), CONFIG.EGG_DAYS - 1)}` : `${stageId}-${face}`;
+  const f = stageId === 'ultimate' && face !== 'surprised' ? 'normal' : face;
+  const file = stageId === 'egg' ? `egg-${Math.min(Math.max(eggDays, 0), CONFIG.EGG_DAYS - 1)}` : `${stageId}-${f}`;
   return `${import.meta.env.BASE_URL}images/chara/${kindId}/${file}.png`;
 }
 
@@ -75,7 +77,7 @@ function Placeholder({
 
   return (
     <svg viewBox="0 0 200 200" className="size-full overflow-visible" role="img" aria-label="キャラ">
-      {(stageId === 'final' || stageId === 'complete') && <Aura color={color} />}
+      {(stageId === 'final' || stageId === 'complete' || stageId === 'ultimate') && <Aura color={color} />}
       <g transform={`translate(100 196) scale(${scale}) translate(-100 -196)`}>
         {/* 影 */}
         <ellipse cx="100" cy="190" rx="58" ry="8" fill="#2F3441" opacity="0.08" />
@@ -90,8 +92,8 @@ function Placeholder({
         )}
         {kindId === 'tsunorin' && (
           <>
-            <path d="M70 62 L60 22 L88 54 Z" fill={(stageId === 'final' || stageId === 'complete') ? '#FFD66E' : shade} strokeLinejoin="round" />
-            <path d="M130 62 L140 22 L112 54 Z" fill={(stageId === 'final' || stageId === 'complete') ? '#FFD66E' : shade} strokeLinejoin="round" />
+            <path d="M70 62 L60 22 L88 54 Z" fill={(stageId === 'final' || stageId === 'complete' || stageId === 'ultimate') ? '#FFD66E' : shade} strokeLinejoin="round" />
+            <path d="M130 62 L140 22 L112 54 Z" fill={(stageId === 'final' || stageId === 'complete' || stageId === 'ultimate') ? '#FFD66E' : shade} strokeLinejoin="round" />
           </>
         )}
         {/* 体 */}

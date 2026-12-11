@@ -10,10 +10,10 @@ import { CharaArt } from '../chara/CharaArt';
 import { EggReel } from '../chara/EggRoulette';
 import { CONFIG } from '../game/config';
 import * as Rules from '../game/rules';
-import { useGame } from '../store';
+import { act, useGame } from '../store';
 import { TaskForm } from '../tabs/Tasks';
 import { BangBadge, SCENE_SRC } from './icons';
-import { MainButton, Sheet } from './ui';
+import { inputClass, MainButton, Sheet } from './ui';
 
 const KEY = 'bikkuri-onboarded';
 
@@ -46,6 +46,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const [step, setStep] = useState(0);
   const [adding, setAdding] = useState(false);
   const [landed, setLanded] = useState(false);
+  const [userName, setUserName] = useState(state.settings.userName ?? '');
   const today = Rules.today(state);
   const egg = state.chara;
 
@@ -175,9 +176,29 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                   ))}
                 </div>
               }
+              extra={
+                // ver3: 一番はじめに 自分の名前をつける（キャラが呼んでくれる。あとから設定で変えられる）
+                <label className="mt-4 block text-left">
+                  <span className="mb-1 block text-xs font-bold text-sub">あなたの名前（あとから設定で変えられます）</span>
+                  <input
+                    className={inputClass}
+                    value={userName}
+                    onChange={(e) => setUserName(e.target.value)}
+                    placeholder="例：こうせい"
+                    maxLength={12}
+                    aria-label="あなたの名前"
+                  />
+                </label>
+              }
               step={2}
               button="はじめる"
-              onNext={onDone}
+              disabled={!userName.trim()}
+              onNext={() => {
+                act((s) => {
+                  s.settings.userName = userName.trim();
+                });
+                onDone();
+              }}
             />
           )}
         </motion.div>
@@ -191,6 +212,7 @@ function SceneStep({
   title,
   text,
   chips,
+  extra,
   step,
   button,
   onNext,
@@ -200,6 +222,7 @@ function SceneStep({
   title: string;
   text: ReactNode;
   chips?: ReactNode;
+  extra?: ReactNode;
   step: number;
   button: string;
   onNext: () => void;
@@ -215,6 +238,7 @@ function SceneStep({
         <h1 className="text-[length:calc(22px*var(--fs))] font-black">{title}</h1>
         <p className="mt-2 text-[length:calc(13px*var(--fs))] leading-relaxed text-sub">{text}</p>
         {chips && <div className="mt-4">{chips}</div>}
+        {extra}
         <Dots step={step} className="mt-5" />
         <MainButton tone="blue" className="mt-4 w-full" onClick={onNext} disabled={disabled}>
           {button}

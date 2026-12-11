@@ -62,6 +62,7 @@ function Routines() {
   const [wd, setWd] = useState(() => weekdayOf(today));
   const [editing, setEditing] = useState<Routine | 'new' | null>(null);
   const [copyOpen, setCopyOpen] = useState(false);
+  const [weekOpen, setWeekOpen] = useState(false);
   const list = routinesOn(state, wd);
   const isToday = wd === weekdayOf(today);
   const log = state.routineLog[today] ?? {};
@@ -95,10 +96,15 @@ function Routines() {
       </div>
 
       <div className="relative mb-6 flex items-center justify-between">
-        <span className="flex h-8 items-center gap-1.5 rounded-full border border-line bg-card px-3.5 text-xs font-bold text-ink shadow-[0_2px_6px_rgb(31_41_69/0.08)]">
+        {/* ver3: 押しても反応しなかったので、1週間ぶんの予定をまとめて見られるボタンにした */}
+        <button
+          type="button"
+          onClick={() => setWeekOpen(true)}
+          className="flex h-8 items-center gap-1.5 rounded-full border border-line bg-card px-3.5 text-xs font-bold text-ink shadow-[0_2px_6px_rgb(31_41_69/0.08)] active:scale-[0.97]"
+        >
           <Icon name="routine" className="size-4 text-blue" />
           毎週
-        </span>
+        </button>
         <button type="button" onClick={() => setCopyOpen(!copyOpen)} aria-expanded={copyOpen} className="flex items-center gap-1 text-[length:calc(13px*var(--fs))] font-bold text-blue">
           <Icon name="copy" className="size-4" />
           他の曜日からコピー
@@ -195,12 +201,62 @@ function Routines() {
       </MainButton>
       <p className="mt-3 text-center text-[length:calc(11px*var(--fs))] text-mute">今日の曜日は「できた」で記録できます（ホームの「タスク」→「ルーティン」からも）</p>
 
+      <Sheet open={weekOpen} onClose={() => setWeekOpen(false)} title="毎週のスケジュール">
+        {weekOpen && (
+          <WeekOverview
+            state={state}
+            today={weekdayOf(today)}
+            onPick={(d) => {
+              setWd(d);
+              setWeekOpen(false);
+            }}
+          />
+        )}
+      </Sheet>
+
       <Sheet open={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'ルーティンを追加' : 'ルーティンを編集'}>
         {editing !== null && (
           <RoutineForm routine={editing === 'new' ? null : editing} wd={wd} doneToday={editing !== 'new' && log[editing.id] === 'done'} onDone={() => setEditing(null)} />
         )}
       </Sheet>
     </>
+  );
+}
+
+/** 1週間ぶんのルーティン（曜日を押すと その曜日へ） */
+function WeekOverview({ state, today, onPick }: { state: GameState; today: number; onPick: (d: number) => void }) {
+  return (
+    <ul className="max-h-[60vh] space-y-2 overflow-y-auto pb-2">
+      {WEEK.map((d) => {
+        const list = routinesOn(state, d);
+        return (
+          <li key={d}>
+            <button
+              type="button"
+              onClick={() => onPick(d)}
+              className={`flex w-full items-start gap-3 rounded-[18px] border px-3.5 py-2.5 text-left hover:bg-bg ${d === today ? 'border-blue-strong' : 'border-line'}`}
+            >
+              <span className={`grid size-9 shrink-0 place-items-center rounded-full text-sm font-black ${d === today ? 'bg-blue-strong text-white' : 'bg-bg text-ink'}`}>
+                {WEEKDAYS[d]}
+              </span>
+              <span className="min-w-0 flex-1 py-1">
+                {list.length ? (
+                  list.map((r) => (
+                    <span key={r.id} className="flex items-center gap-2 text-sm leading-snug">
+                      <span className="tabular w-[42px] shrink-0 text-xs font-bold text-blue-strong">{r.time ?? '—'}</span>
+                      <span className="truncate">{r.name}</span>
+                    </span>
+                  ))
+                ) : (
+                  <span className="text-xs text-mute">なし</span>
+                )}
+              </span>
+              <span className="tabular shrink-0 py-1 text-xs font-bold text-sub">{list.length}件</span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

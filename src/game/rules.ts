@@ -46,6 +46,7 @@ export function createInitialState(now = new Date()): GameState {
     chara: newEgg(today),
     history: [],
     party: [],
+    away: [],
     settings: { sound: true },
   };
 }
@@ -409,6 +410,7 @@ export function closeDay(state: GameState, dateStr: DateStr): GameEvent[] {
 
   if (unfinished === 0) {
     // 全部達成した日
+    events.push(...countAwayDays(state, dateStr));
     state.streak += 1;
     state.bestStreak = Math.max(state.bestStreak, state.streak);
     state.skipStreak = 0;
@@ -450,9 +452,25 @@ export function closeDay(state: GameState, dateStr: DateStr): GameEvent[] {
   if (chara.affection <= 0 || zeroOut) {
     // 好感度が0になった・何もしない日がつづいた → 愛想をつかしていなくなる → 新しい卵から
     state.history.push({ ...chara, end: 'left', endDate: dateStr });
+    // ver3: 家出するだけ。ぜんぶ終わらせた日が RETURN_AFTER_CLEAR_DAYS 日たまると、改心して帰ってくる
+    state.away.push({ chara: { ...chara }, cleared: 0, since: dateStr });
     events.push({ type: 'left', name: charaName(chara), date: dateStr, reason: zeroOut ? 'zero' : 'affection' });
     state.chara = newEgg(addDays(dateStr, 1), Math.random, ownedKinds(state));
     state.zeroStreak = 0;
+  }
+  return events;
+}
+
+/** ぜんぶ終わらせた日に、家出中の子の「帰ってくるまで」を1日すすめる。そろったら なかまに戻る */
+function countAwayDays(state: GameState, dateStr: DateStr): GameEvent[] {
+  const events: GameEvent[] = [];
+  for (const a of [...state.away]) {
+    a.cleared += 1;
+    if (a.cleared < CONFIG.RETURN_AFTER_CLEAR_DAYS) continue;
+    state.away = state.away.filter((x) => x !== a);
+    const c = { ...a.chara, affection: CONFIG.AFFECTION_RETURN, returned: true };
+    state.party.push(c);
+    events.push({ type: 'returned', name: charaName(c), date: dateStr });
   }
   return events;
 }

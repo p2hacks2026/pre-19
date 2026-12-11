@@ -40,6 +40,8 @@ export interface Chara {
   maxLv: number;
   affection: number; // 好感度（0になると愛想をつかしていなくなる）
   graduated?: boolean; // 完全体まで育てた（新しい卵をもらった）
+  /** いなくなったあと、帰ってきた子（ver3: 改心して なかまに入った） */
+  returned?: boolean;
   born: DateStr;
 }
 
@@ -71,6 +73,8 @@ export interface GameState {
   chara: Chara;
   history: PastChara[]; // これまで育てたキャラ（いなくなったキャラ・割れた卵）
   party: Chara[]; // なかま（いま育てていないキャラ）。モンスター変更で入れかえられる
+  /** 家出中の子（ver3: 好感度0などで いなくなった子）。ぜんぶ終わらせた日が たまると帰ってくる */
+  away: { chara: Chara; cleared: number; since: DateStr }[];
   settings: {
     sound: boolean;
     vibrate?: boolean; // 震える（Android だけ。iPhone の Safari は対応していない）
@@ -113,5 +117,6 @@ export type GameEvent =
   | { type: 'affectionDown'; drop: number; unfinished: number; total: number; affection: number; zeroStreak: number; date: DateStr }
   | { type: 'left'; name: string; date: DateStr; reason: 'affection' | 'zero' }
   | { type: 'graduate'; name: string }
+  | { type: 'returned'; name: string; date: DateStr }
   | { type: 'switch' }
   | { type: 'talk' };

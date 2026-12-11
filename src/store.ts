@@ -72,6 +72,17 @@ export function act(fn: (draft: GameState) => GameEvent[] | void, origin?: DOMRe
  * そのあと、その日はじめて開いたなら「ログイン」タスクを達成にする（連続日数の演出が出る）
  */
 export function checkDate() {
+  if (checking) return;
+  checking = true;
+  try {
+    checkDateNow();
+  } finally {
+    checking = false;
+  }
+}
+let checking = false;
+
+function checkDateNow() {
   const day = Rules.today(state);
   if (state.lastDate < day) {
     stage.setMessage('');
@@ -123,4 +134,5 @@ export function resetAll() {
   saveState(state);
   stage.reset();
   emit();
+  checkDate(); // 消したあとも、今日のログインを完了にする（ver3）
 }

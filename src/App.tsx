@@ -34,11 +34,21 @@ export function App() {
   useTheme(useGame()); // 設定の見た目（ダークモード・色・文字の大きさ）
 
   // 開いたとき・アプリに戻ってきたとき、日付が変わっていたら判定する
+  // ver3: 「ログインが完了しない」ことがあったので、ホーム画面のアプリから戻ったとき（pageshow・focus）と、
+  //       開いたまま日付をまたいだとき（30秒ごと）にも確かめる
   useEffect(() => {
     checkDate();
     const onVisible = () => document.visibilityState === 'visible' && checkDate();
     document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
+    window.addEventListener('pageshow', onVisible);
+    window.addEventListener('focus', onVisible);
+    const id = setInterval(onVisible, 30_000);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('pageshow', onVisible);
+      window.removeEventListener('focus', onVisible);
+      clearInterval(id);
+    };
   }, []);
 
   // タブを変えたら、いちばん上から見せる
