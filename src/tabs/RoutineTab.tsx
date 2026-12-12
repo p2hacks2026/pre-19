@@ -14,7 +14,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
 import { Icon } from '../components/icons';
-import { Field, inputClass, MainButton, Segmented, Sheet, TagChip, TagPicker, TimeField } from '../components/ui';
+import { Field, GrowInput, MainButton, Segmented, Sheet, TagChip, TagPicker, TimeField } from '../components/ui';
 import { CONFIG } from '../game/config';
 import { timeKey, WEEKDAYS, weekdayOf } from '../game/date';
 import * as Rules from '../game/rules';
@@ -310,10 +310,10 @@ function RoutineForm({ routine, wd, doneToday, onDone }: { routine: Routine | nu
       }}
     >
       <Field label="内容">
-        <input
-          className={inputClass}
+        <GrowInput
+          singleLine
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={setName}
           placeholder="例：朝のストレッチ"
           maxLength={40}
           autoFocus={!routine}

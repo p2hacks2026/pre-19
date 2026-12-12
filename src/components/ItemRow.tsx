@@ -15,7 +15,7 @@ import { useRef, type ReactNode } from 'react';
 import type { Status } from '../game/types';
 import { fx } from '../chara/fx';
 import { Icon } from './icons';
-import { TagChip } from './ui';
+import { Stars, TagChip } from './ui';
 
 // ver2: ちょっとさわっただけで決まってしまうので、しっかり動かしたときだけ決まるようにした
 // ver3: 右スワイプの反応が悪かったので、行が指にぴったりついてくるようにして、決まる距離を少し短くした
@@ -34,6 +34,9 @@ export function ItemRow({
   busy = false,
   locked = false,
   rightOnly = false,
+  priority = 0,
+  hasMemo = false,
+  onOpen,
 }: {
   name: string;
   tag: string;
@@ -51,6 +54,12 @@ export function ItemRow({
   locked?: boolean;
   /** 右（完了）にしか動かせない（ログイン） */
   rightOnly?: boolean;
+  /** 優先度（★の数 1〜3。ver6） */
+  priority?: number;
+  /** メモがある（小さいアイコンを出す。ver6） */
+  hasMemo?: boolean;
+  /** 行を押したとき。長い名前やメモを全部見るため（ver6） */
+  onOpen?: () => void;
 }) {
   const x = useMotionValue(0);
   const rowRef = useRef<HTMLDivElement>(null);
@@ -60,6 +69,7 @@ export function ItemRow({
   const doneScale = useTransform(x, [SWIPE - 12, SWIPE], [0.85, 1.12]);
   const failScale = useTransform(x, [-SWIPE, -SWIPE + 12], [1.12, 0.85]);
   const sliding = useRef(false);
+  const dragged = useRef(false); // スワイプのあとの「押した」で 開かないように
 
   const done = status === 'done';
   const failed = status === 'failed';
@@ -120,6 +130,12 @@ export function ItemRow({
         dragMomentum={false}
         dragDirectionLock
         style={{ x }}
+        onPointerDown={() => {
+          dragged.current = false;
+        }}
+        onDragStart={() => {
+          dragged.current = true;
+        }}
         onDragEnd={() => {
           if (sliding.current) return;
           // 指の動きではなく、行が実際に動いた量で決める（ちょっとさわっただけでは決まらない）
@@ -150,14 +166,30 @@ export function ItemRow({
             「{name}」をできなかったにする
           </button>
         )}
-        <div className="min-w-0 flex-1">
+        {onOpen && (
+          <button type="button" className="sr-only" onClick={onOpen}>
+            「{name}」を詳しく見る
+          </button>
+        )}
+        <div
+          className={`min-w-0 flex-1 ${onOpen ? 'cursor-pointer' : ''}`}
+          onClick={() => {
+            if (onOpen && !dragged.current && !sliding.current) onOpen();
+          }}
+        >
           <div className={`truncate text-[length:calc(15px*var(--fs))] font-bold ${done || failed ? 'text-mute line-through' : 'text-ink'}`}>{name}</div>
           <div className="mt-1 flex items-center gap-2 overflow-hidden">
             <TagChip tag={tag} />
+            <Stars n={priority} />
             {meta && (
               <span className="flex min-w-0 items-center gap-[3px] text-[length:calc(11px*var(--fs))] text-mute">
                 <Icon name="clock" className="size-3" />
                 <span className="truncate">{meta}</span>
+              </span>
+            )}
+            {hasMemo && (
+              <span className="shrink-0 text-mute" role="img" aria-label="メモあり">
+                <Icon name="note" className="size-3.5" />
               </span>
             )}
           </div>

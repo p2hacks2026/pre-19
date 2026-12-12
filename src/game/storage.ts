@@ -5,7 +5,7 @@
 // =============================================================
 
 import { CONFIG } from './config';
-import { createInitialState, syncZukan } from './rules';
+import { createInitialState, numberCharas, syncZukan } from './rules';
 import type { Chara, GameState } from './types';
 
 // 12/11 までの仮のキャラ → Figma「キャラデザまとめ」のキャラ
@@ -37,6 +37,7 @@ export function loadState(): GameState {
     const saved = JSON.parse(text);
     const state: GameState = { ...createInitialState(), ...saved, version: 2, settings: { sound: true, ...saved.settings } };
     migrate(state);
+    numberCharas(state); // ver6: 前のデータの子に、手に入れた順の番号を付ける
     // ver4: 図鑑の記録がない前のデータは、いままでに解放した姿を「日付なし」で入れておく
     if (!saved.zukan) syncZukan(state, null);
     return state;

@@ -214,6 +214,8 @@ export interface TaskInput {
   due: DateStr | null;
   tag: string;
   time?: string | null;
+  priority?: number;
+  memo?: string;
 }
 
 export function addTask(state: GameState, input: TaskInput) {
@@ -426,6 +428,22 @@ export function syncZukan(state: GameState, date: DateStr | null) {
 }
 
 // ---------- モンスター変更 ----------
+
+/**
+ * まだ番号のない子に「何番目に手に入れたか」を付ける（act のたびに呼ぶ。ver6）。
+ * ver6 より前のデータは、卵が届いた日（born）の早い順に番号を付ける
+ */
+export function numberCharas(state: GameState) {
+  const all = [...state.party, ...state.away.map((a) => a.chara), state.chara];
+  let max = Math.max(0, ...[...all, ...state.history].map((c) => c.no ?? 0));
+  const fresh = all.filter((c) => c.no == null).sort((a, b) => a.born.localeCompare(b.born));
+  for (const c of fresh) c.no = ++max;
+}
+
+/** なかまを手に入れた順に並べる。index は state.party の中の場所（switchChara に渡す） */
+export function partyInOrder(state: GameState): { chara: Chara; index: number }[] {
+  return state.party.map((chara, index) => ({ chara, index })).sort((a, b) => (a.chara.no ?? 0) - (b.chara.no ?? 0));
+}
 
 /** いま持っているキャラの種類（育てている子＋なかま） */
 export function ownedKinds(state: GameState): string[] {

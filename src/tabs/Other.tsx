@@ -221,7 +221,7 @@ function Party({ goHome }: { goHome: () => void }) {
         <>
           <p className="mt-0.5 mb-2 text-xs text-sub">押すと、今育てている子と交代するよ（育て途中の子もそのまま残る）</p>
           <ul className="space-y-2">
-            {state.party.map((c, i) => (
+            {Rules.partyInOrder(state).map(({ chara: c, index: i }) => (
               <li key={i}>
                 <button
                   type="button"

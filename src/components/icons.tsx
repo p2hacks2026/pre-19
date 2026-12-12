@@ -85,6 +85,7 @@ const ICONS: Record<string, { box: number; body: ReactNode }> = {
       </>
     ),
   },
+  note: { box: 16, body: <path d="M3.5 2.5h9v11h-9zM5.8 5.8h4.4M5.8 8h4.4M5.8 10.2h2.4" /> },
   check: { box: 16, body: <path d="M3.33 8.33 6.33 11.33 12.67 5" /> },
   x: { box: 18, body: <path d="m4.5 4.5 9 9m0-9-9 9" /> },
   more: {

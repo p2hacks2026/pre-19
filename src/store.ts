@@ -51,6 +51,7 @@ export function act(fn: (draft: GameState) => GameEvent[] | void, origin?: DOMRe
   Rules.syncZukan(draft, Rules.today(draft)); // ver4: 新しく解放した姿を図鑑に記録する
   events.push(...Rules.deliverStarEgg(draft)); // ver5: 5種類とも完全体まで育っていたら、夜空の卵を届ける
   Rules.syncZukan(draft, Rules.today(draft)); // 届いた夜空の卵も図鑑に入れる
+  Rules.numberCharas(draft); // ver6: 新しく届いた子に、手に入れた順の番号を付ける
   state = draft;
   saveState(state);
   emit();

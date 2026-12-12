@@ -35,7 +35,7 @@ import { daysBetween, formatDate, parseDate, timeKey, WEEKDAYS } from '../game/d
 import * as Rules from '../game/rules';
 import type { Chara, DayItem, GameState, Task } from '../game/types';
 import { act, checkDate, getState, nextDay, useGame } from '../store';
-import { TaskForm } from './Tasks';
+import { ItemDetail, TaskDetail, TaskForm } from './Tasks';
 
 type View = 'main' | 'grow';
 
@@ -577,7 +577,7 @@ function StreakBanner({ streak }: { streak: number }) {
             animate={{ scale: [0, 1.2, 1], rotate: [-12, 6, -4] }}
             transition={{ delay: 0.35, duration: 0.6 }}
           >
-            きりのいい記録！
+            おめでとう！
           </motion.span>
         )}
         <InfinityMark className="w-[46px]" />
@@ -639,7 +639,9 @@ function TodaySheet({
 }) {
   const [mode, setMode] = useState<'task' | 'routine'>('task');
   const [editing, setEditing] = useState<Task | null>(null);
+  const [viewing, setViewing] = useState<DayItem | null>(null); // 行を押して開いた「くわしく」（ver6）
   const [menuFor, setMenuFor] = useState<string | null>(null);
+  const viewingTask = viewing?.type === 'task' ? state.tasks.find((t) => t.id === viewing.id) : undefined;
   const drag = useDragControls();
   const login = items.filter((i) => i.type === 'login');
   const tasks = items.filter((i) => i.type === 'task');
@@ -648,7 +650,10 @@ function TodaySheet({
     .sort((a, b) => timeKey(routineTime(state, a.id)).localeCompare(timeKey(routineTime(state, b.id))));
   // まだのものを上に。完了したものは下に移動する
   const byStatus = (l: DayItem[]) => [...l].sort((a, b) => order(a.status) - order(b.status));
-  const list = mode === 'task' ? [...byStatus(tasks), ...login] : byStatus(routines);
+  // 同じ状態の中では、優先度（★）の多い順（ver6）
+  const star = (i: DayItem) => state.tasks.find((t) => t.id === i.id)?.priority ?? 0;
+  const byStar = [...tasks].sort((a, b) => star(b) - star(a));
+  const list = mode === 'task' ? [...byStatus(byStar), ...login] : byStatus(routines);
   const expired = mode === 'task' ? Rules.expiredTasks(state, today) : [];
   const left = (l: DayItem[]) => l.filter((i) => i.status === 'todo').length;
 
@@ -705,6 +710,7 @@ function TodaySheet({
               {list.map((i) => {
                 const key = `${i.type}-${i.id}`;
                 const isDone = i.status === 'done';
+                const task = i.type === 'task' ? state.tasks.find((t) => t.id === i.id) : undefined;
                 return (
                   <motion.li key={key} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="relative">
                     <ItemRow
@@ -712,6 +718,9 @@ function TodaySheet({
                       tag={i.tag}
                       status={i.status}
                       busy={busy}
+                      priority={task?.priority}
+                      hasMemo={!!task?.memo}
+                      onOpen={i.type === 'login' ? undefined : () => setViewing(i)}
                       // ログインは自動で完了。まだになっていたら（ver3: 完了しないことがあった）右スワイプで完了にできる
                       locked={i.type === 'login' && i.status !== 'todo'}
                       rightOnly={i.type === 'login'}
@@ -767,6 +776,9 @@ function TodaySheet({
                     status="failed"
                     late
                     busy={busy}
+                    priority={t.priority}
+                    hasMemo={!!t.memo}
+                    onOpen={() => setViewing({ type: 'task', id: t.id, name: t.name, tag: t.tag, due: t.due, status: t.status })}
                     meta={`期限 ${formatDate(t.due ?? t.failedDate!)}`}
                     onStatus={(next, rect) => act((s) => Rules.setStatus(s, { type: 'task', id: t.id }, next), rect)}
                   />
@@ -775,8 +787,23 @@ function TodaySheet({
             </ul>
           </section>
         )}
-        <p className="pt-3 text-center text-[length:calc(11px*var(--fs))] text-mute">右にスワイプで完了・左でできなかった</p>
+        <p className="pt-3 text-center text-[length:calc(11px*var(--fs))] text-mute">右にスワイプで完了・左でできなかった・押すと詳しく見られる</p>
       </div>
+
+      <Sheet open={viewing !== null} onClose={() => setViewing(null)} title={viewing?.type === 'routine' ? 'ルーティンの内容' : 'タスクの内容'}>
+        {viewingTask ? (
+          <TaskDetail
+            task={viewingTask}
+            today={today}
+            onEdit={() => {
+              setViewing(null);
+              setEditing(viewingTask);
+            }}
+          />
+        ) : (
+          viewing && <ItemDetail name={viewing.name} tag={viewing.tag} meta={routineMeta(state, viewing.id)} />
+        )}
+      </Sheet>
 
       <Sheet open={editing !== null} onClose={() => setEditing(null)} title="タスクを編集">
         {editing && <TaskForm task={editing} today={today} onDone={() => setEditing(null)} />}
@@ -1061,7 +1088,7 @@ async function playEvent(
       // その日はじめて開いた → 「〇日連続！」
       // 3・7・10・30・100日など きりのいい数字の日は、いつもより大きく褒める（12/11 決定）
       const big = Rules.isStreakMilestone(e.streak);
-      playSound(big ? 'party' : 'streak');
+      playSound('streak'); // ver6: いつも同じ音（チームが えらんだ音）
       stage.setBanner({ streak: e.streak });
       say(look.hatched ? pick(big ? P.milestone(e.streak) : P.streak(e.streak)) : SERIFS.eggStreak(e.streak));
       show(look, look.hatched ? 'surprised' : 'normal');
@@ -1069,7 +1096,7 @@ async function playEvent(
         buzz([40, 60, 40, 60, 120]);
         charaCtl.mark('！', 'lv');
         charaCtl.confetti(22);
-        if (look.hatched) void charaCtl.react(P.motion.allDone);
+        if (look.hatched) void charaCtl.react(P.motion.allDone, { sound: undefined }); // 連続記録の音と重ならないように
       }
       await wait(big ? 3600 : 2600);
       stage.setBanner(null);
@@ -1170,9 +1197,8 @@ async function playEvent(
       return 'normal';
     }
     case 'newDay':
-      // ver5: 次の日になった音
+      // 音は このあとの「〇日連続！」で鳴らす（ver6）
       say(pick(SERIFS.newDay));
-      playSound('newDay');
       await wait(1300);
       return 'normal';
     case 'starEgg': {
@@ -1198,7 +1224,7 @@ async function playEvent(
       say(e.type === 'left' ? pick(SERIFS.left(e.name, e.reason)) : SERIFS.eggBroken);
       show(look, 'sad');
       await wait(900);
-      await charaCtl.react('vanish', e.type === 'left' ? { sound: 'runaway' } : undefined); // ver5: 逃げられた音
+      await charaCtl.react('vanish', { sound: 'runaway' }); // ver5: 逃げられた音（ver6: 卵が割れたときも）
       await wait(400);
       if (e.type === 'left') {
         // ver3: 家出しているだけ。また会えるかも…？

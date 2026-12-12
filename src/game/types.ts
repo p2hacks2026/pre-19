@@ -14,6 +14,10 @@ export interface Task {
   due: DateStr | null; // 期限（なくてもいい）
   tag: string;
   time?: string | null; // 時間（"18:00" など。なくてもいい）
+  /** 優先度（ver6）。★の数 1〜3。0 か なし なら 付けていない */
+  priority?: number;
+  /** メモ（ver6）。注意書きや くわしい内容 */
+  memo?: string;
   status: Status;
   doneDate: DateStr | null;
   failedDate: DateStr | null;
@@ -43,6 +47,8 @@ export interface Chara {
   /** いなくなったあと、帰ってきた子（ver3: 改心して なかまに入った） */
   returned?: boolean;
   born: DateStr;
+  /** 何番目に手に入れた子か（ver6）。仲間の一覧を 手に入れた順に並べるため。交代しても変わらない */
+  no?: number;
 }
 
 export interface PastChara extends Chara {

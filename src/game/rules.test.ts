@@ -209,6 +209,22 @@ describe('卒業とモンスター変更', () => {
     expect(s.party).toHaveLength(1);
   });
 
+  it('なかまは手に入れた順に並ぶ。交代しても順番は変わらない（ver6）', () => {
+    const s = hatch(fresh());
+    s.party = ['2026-12-05', '2026-12-01', '2026-12-03'].map((d) => R.newEgg(d));
+    const days = () => R.partyInOrder(s).map((p) => p.chara.born);
+    R.numberCharas(s); // 前のデータ: 届いた日の早い順に番号が付く
+    expect(days()).toEqual(['2026-12-01', '2026-12-03', '2026-12-05']);
+    R.switchChara(s, R.partyInOrder(s)[0].index); // いちばん古い子と交代
+    R.numberCharas(s);
+    expect(s.chara.born).toBe('2026-12-01');
+    expect(days()).toEqual(['2026-12-03', '2026-12-05', DAY0]);
+    s.party.push(s.chara);
+    s.chara = R.newEgg('2026-12-01'); // あとから届いた子は、日付に関係なく最後の番号
+    R.numberCharas(s);
+    expect(s.chara.no).toBe(5);
+  });
+
   it('性格は卵ごとにランダム', () => {
     const ps = new Set(Array.from({ length: 4 }, (_, i) => R.newEgg(DAY0, () => i / 4 + 0.01).personality));
     expect(ps.size).toBe(CONFIG.PERSONALITIES.length);

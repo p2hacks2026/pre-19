@@ -4,7 +4,8 @@
 // =============================================================
 
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { CONFIG, tagStyle } from '../game/config';
 import { Icon, type IconName } from './icons';
 
@@ -61,6 +62,16 @@ export function TagChip({ tag, className = '' }: { tag: string; className?: stri
       style={{ background: c.bg, color: c.fg }}
     >
       {tag}
+    </span>
+  );
+}
+
+/** 優先度の★（1〜3。付けていなければ何も出さない。ver6） */
+export function Stars({ n = 0, className = '' }: { n?: number; className?: string }) {
+  if (!n) return null;
+  return (
+    <span role="img" aria-label={`優先度 星${n}`} className={`shrink-0 text-[length:calc(11px*var(--fs))] leading-none tracking-tight text-[#e09600] ${className}`}>
+      {'★'.repeat(n)}
     </span>
   );
 }
@@ -138,6 +149,52 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 
 export const inputClass =
   'w-full rounded-2xl border-2 border-transparent bg-bg px-4 py-3 text-base font-bold outline-none transition-colors placeholder:font-normal placeholder:text-mute focus:border-blue/40';
+
+/**
+ * 文字の入力。長いときは下にのびて、全文が見える（ver6）
+ * singleLine: 改行を入れない（Enter で決定）。タスクやルーティンの名前に使う
+ */
+export function GrowInput({
+  value,
+  onChange,
+  singleLine = false,
+  rows = 1,
+  ...rest
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  singleLine?: boolean;
+  rows?: number;
+  placeholder?: string;
+  maxLength?: number;
+  autoFocus?: boolean;
+  required?: boolean;
+  'aria-label'?: string;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`; // 枠線の分も足す
+  }, [value]);
+  return (
+    <textarea
+      ref={ref}
+      rows={rows}
+      className={`${inputClass} block resize-none overflow-hidden ${singleLine ? '' : 'font-normal'}`}
+      value={value}
+      onChange={(e) => onChange(singleLine ? e.target.value.replace(/\n/g, ' ') : e.target.value)}
+      onKeyDown={(e) => {
+        // 日本語の変換を決める Enter では送らない
+        if (!singleLine || e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+        e.preventDefault();
+        e.currentTarget.form?.requestSubmit();
+      }}
+      {...rest}
+    />
+  );
+}
 
 /**
  * ボタン
@@ -274,7 +331,8 @@ export function Sheet({
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
-  return (
+  // ver6: 画面のいちばん手前（body）に出す。ホームのシートの中から開くと、下のボタンがタブバーに隠れていたため
+  return createPortal(
     <AnimatePresence>
       {open && (
         <div className="fixed inset-0 z-40 flex items-end justify-center">
@@ -310,7 +368,8 @@ export function Sheet({
           </motion.div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }
 

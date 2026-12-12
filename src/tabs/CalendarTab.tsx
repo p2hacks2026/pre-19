@@ -256,7 +256,7 @@ function DayDetail({ state, date, today }: { state: GameState; date: string; tod
               <span className="origin-left scale-[0.65]">
                 <CheckCircle status={r.status} />
               </span>
-              <span className={`-ml-2 min-w-0 truncate ${r.status === 'failed' ? 'text-mute line-through' : 'text-ink'}`}>{r.name}</span>
+              <span className={`-ml-2 min-w-0 break-words ${r.status === 'failed' ? 'text-mute line-through' : 'text-ink'}`}>{r.name}</span>
               <TagChip tag={r.tag} />
             </li>
           ))}

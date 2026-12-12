@@ -184,7 +184,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                     className={inputClass}
                     value={userName}
                     onChange={(e) => setUserName(e.target.value)}
-                    placeholder="例：こうせい"
+                    placeholder="例：たろう"
                     maxLength={12}
                     aria-label="あなたの名前"
                   />

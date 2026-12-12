@@ -23,7 +23,7 @@ const SOUND_FILES: Partial<Record<SoundName, string>> = {
   wobble: 'drop_002.mp3', // 卵がゆれる・いやいや
   sad: 'jingles_PIZZI09.mp3', // できなかった・好感度が下がった（悲しすぎない、2音だけ下がる）
   party: 'jingles_STEEL10.mp3', // 全部達成: 上がっていく明るいメロディ
-  levelup: 'jingles_SAX10.mp3', // Lvアップ（ver3 で変えた）: サックスで 低い音から高い音へ 5音かけ上がる
+  levelup: 'level-up.mp3', // Lvが1上がるごと（ver6: チームが用意した音）
   // ver5: チームが用意した音（Notion「デバッグ・改善点ver5」に添付）。進化するほど長く豪華になる
   hatch: 'hatch.mp3', // 卵から生まれた
   evolve1: 'evolve-baby.mp3', // 幼体になった（生まれた音のすぐあと）
@@ -31,10 +31,9 @@ const SOUND_FILES: Partial<Record<SoundName, string>> = {
   evolve2: 'evolve-complete.mp3', // 完全体になった
   evolve3: 'evolve-final.mp3', // 最終形態になった
   eggGet: 'egg-get.mp3', // 新しい卵が届いた（ルーレットが止まった・夜空の卵）
-  newDay: 'new-day.mp3', // 次の日になった
-  runaway: 'runaway.mp3', // 愛想をつかして逃げられた
-  streak: 'confirmation_004.mp3', // 「〇日連続！」: キラキラ
-  vanish: 'jingles_PIZZI11.mp3', // 卵が割れた・卒業して見えなくなる: 下がっていく
+  runaway: 'runaway.mp3', // 愛想をつかして逃げられた・卵が割れた（ver6）
+  streak: 'new-day.mp3', // 次の日に「〇日連続！」が出るとき（ver6: 次の日になった瞬間から ここに移した）
+  vanish: 'jingles_PIZZI11.mp3', // 卒業して見えなくなる: 下がっていく
   // ver4: チームが えらんだ音（Notion「デバック・改善点ver4」に添付。Pixabay の無料素材）
   taskDone: 'task-done.mp3', // タスク・ルーティン完了（soundshelfstudio「UI chime notification sound」）
   taskFail: 'task-failed.mp3', // できなかった（lucadialessandro「alert sound」）
@@ -57,7 +56,6 @@ const SYNTH = {
   boop: [[330, 0.08]],
   evolve1: [[523, 0.08], [784, 0.08], [1046, 0.25]],
   eggGet: [[784, 0.08], [1175, 0.2]],
-  newDay: [[659, 0.1], [880, 0.1], [1318, 0.25]],
   runaway: [[880, 0.1], [660, 0.1], [440, 0.25]],
   evolve2: [[392, 0.08], [523, 0.08], [659, 0.08], [784, 0.08], [1046, 0.3]],
   evolve3: [[523, 0.09], [659, 0.09], [784, 0.09], [1046, 0.09], [784, 0.09], [1046, 0.09], [1318, 0.09], [1568, 0.4]],
@@ -73,9 +71,12 @@ export type SoundName = keyof typeof SYNTH;
 let ctx: AudioContext | null = null;
 const cache = new Map<string, HTMLAudioElement>();
 const broken = new Set<string>();
+let levelupAudio: HTMLAudioElement | null = null; // いま鳴っているLvアップの音
 
 export function playSound(name: SoundName, force = false) {
   if (!force && !getState().settings.sound) return;
+  // Lvアップの音は2秒あるので、続けてLvが上がる・進化するときは 前の音を止めて重ならないようにする（ver6）
+  if (name === 'levelup' || name.startsWith('evolve')) levelupAudio?.pause();
   if (name === 'evolve4') {
     // 超最終形態（ver3）: 「シュワーン」と上がる音 → はなやかなメロディ → サックスのかけ上がり を重ねる、いちばん豪華な音
     playFile('jingles_HIT15.mp3', 'evolve4');
@@ -118,6 +119,7 @@ function playFile(file: string, name: SoundName, rate = 1) {
     }
     const a = base.cloneNode(true) as HTMLAudioElement; // 同じ音が重なっても鳴るように
     a.volume = 0.7;
+    if (name === 'levelup') levelupAudio = a;
     if (rate !== 1) {
       // 速く鳴らして 音を高くする（高さを保つ機能を切る）
       a.preservesPitch = false;
@@ -126,7 +128,7 @@ function playFile(file: string, name: SoundName, rate = 1) {
     }
     a.play().catch((err: unknown) => {
       // 自動再生の制限（まだ画面にさわっていない）なら何もしない。読めなかったら作る音にする
-      if (err instanceof DOMException && err.name === 'NotAllowedError') return;
+      if (err instanceof DOMException && (err.name === 'NotAllowedError' || err.name === 'AbortError')) return; // AbortError = 鳴る前に止めた
       broken.add(file);
       playSynth(name);
     });

@@ -13,13 +13,12 @@
 | party | 全部達成 |
 | munch | BPをあげた（もぐもぐ。作る音: かぶりつく音3回＋「おいしい♪」） |
 | （playOrb） | BPの玉がキャラにとどいた（glass_002.mp3 を、玉ごとに ド・レ・ミ・ソ… と高くして鳴らす） |
-| levelup | Lvアップ |
+| levelup | Lvが1上がるごと（ver6: level-up.mp3） |
 | hatch → evolve1 | 卵から生まれた → 幼体になった（ver5: hatch.mp3 のあとに evolve-baby.mp3） |
 | evolve / evolve2 / evolve3 | 成体 / 完全体 / 最終形態になった（ver5: evolve-adult / evolve-complete / evolve-final.mp3） |
 | eggGet | 新しい卵が届いた（ver5: egg-get.mp3） |
-| newDay | 次の日になった（ver5: new-day.mp3） |
-| runaway | 愛想をつかして逃げられた（ver5: runaway.mp3） |
-| streak | その日はじめて開いたときの「〇日連続！」（3・7・10・30・100日など きりのいい日は party） |
+| runaway | 愛想をつかして逃げられた・卵が割れた（runaway.mp3） |
+| streak | その日はじめて開いたときの「〇日連続！」（ver6: new-day.mp3） |
 
 使っている素材: Kenney「Interface Sounds」「Music Jingles」（CC0。クレジット表記なしで使える。License-*.txt）。元の .ogg を ffmpeg で mp3 に変換した。
 どの音をどこで使っているかは src/chara/sfx.ts の SOUND_FILES に書いてある
@@ -34,3 +33,6 @@ ver5 で足した音（チームが Notion「デバッグ・改善点ver5」に�
 - egg-get.mp3 … Pixabay vadim_makes_sound「achievement badge pop sound 1」
 - new-day.mp3 … Pixabay soundshelfstudio「UI chime success sound」
 - runaway.mp3 … Mixkit「cartoon toy whistle」（wav を mp3 に変換）
+
+ver6 で足した音（チームが Notion「デバック・改善点ver6」に添付したもの）:
+- level-up.mp3 … 「B_agaru_dake」（Lvアップ）
