@@ -1,7 +1,8 @@
 # P2HACKS2026 アピールシート
 
 ## プロダクト名
-**やったモン！**
+**やったモン！**　<img width="2048" height="2048" alt="image" src="https://github.com/user-attachments/assets/6dc8273a-4fc5-4ead-87fc-cddc8fe0ebe4" />
+
 
 タスクを達成して、キャラクターを「！」と驚かせるTodoアプリです。
 
