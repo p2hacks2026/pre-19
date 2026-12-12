@@ -50,7 +50,7 @@ export default defineConfig({
     sharePages(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.png', 'apple-touch-icon.png', 'images/**/*.png', 'images/**/*.svg'],
+      includeAssets: ['favicon.png', 'apple-touch-icon.png', 'images/**/*.png', 'images/**/*.jpg', 'images/**/*.svg'],
       workbox: { globIgnores: ['s-*.html'] }, // 投稿のリンク用のページは、スマホにためておかない
       manifest: {
         name: 'やったモン！',

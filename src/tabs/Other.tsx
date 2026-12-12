@@ -4,7 +4,7 @@
 //                  なかま（モンスター変更: 完全体まで育てたキャラと入れかえられる）
 //   歴代の達成タスク … これまでに完了したものを月ごとに新しい順。タグで絞りこめる
 //   設定（右上の歯車）… 項目ごとのページに分ける（12/11 決定）
-//     プロフィール / キャラ / 見た目 / 音とバイブ / データ / ルールとヘルプ
+//     プロフィール / キャラ / 見た目 / 音とバイブ / データ / ルールとヘルプ / 開発者
 // =============================================================
 
 import { useEffect, useRef, useState } from 'react';
@@ -351,7 +351,7 @@ function History({ back }: { back: () => void }) {
 
 // ---------- 設定 ----------
 
-type Section = 'profile' | 'chara' | 'zukan' | 'look' | 'sound' | 'data' | 'help';
+type Section = 'profile' | 'chara' | 'zukan' | 'look' | 'sound' | 'data' | 'help' | 'about';
 
 const SECTIONS: { id: Section; label: string; sub: string; icon: IconName }[] = [
   { id: 'profile', label: 'プロフィール', sub: 'あなたの名前・キャラの名前', icon: 'pencil' },
@@ -361,6 +361,7 @@ const SECTIONS: { id: Section; label: string; sub: string; icon: IconName }[] = 
   { id: 'sound', label: '音とバイブ', sub: '効果音・スマホの震え', icon: 'clock' },
   { id: 'data', label: 'データ', sub: '書き出し・読み込み・全部消す', icon: 'copy' },
   { id: 'help', label: 'ルールとヘルプ', sub: 'BPのもらい方・好感度の増え方と減り方', icon: 'list' },
+  { id: 'about', label: '開発者', sub: 'チーム・連絡先', icon: 'user' },
 ];
 
 function Settings({ back, goHome, restart }: { back: () => void; goHome: () => void; restart: () => void }) {
@@ -378,6 +379,7 @@ function Settings({ back, goHome, restart }: { back: () => void; goHome: () => v
         {cur.id === 'sound' && <SoundSettings />}
         {cur.id === 'data' && <DataSettings restart={restart} />}
         {cur.id === 'help' && <HelpPage restart={restart} />}
+        {cur.id === 'about' && <AboutPage />}
       </div>
     );
   }
@@ -526,6 +528,46 @@ function HelpPage({ restart }: { restart: () => void }) {
       <ListRow sub="卵が届く説明（初めて①〜③）" onClick={restart}>
         初めての説明をもう一度見る
       </ListRow>
+    </div>
+  );
+}
+
+/** 開発者: チーム名とメンバー、何かあったときの連絡先（X） */
+const TEAM = { name: 'ローテック', members: ['堀内', '白澤', '高崎', '堀川', '水本'] };
+const CONTACT = { name: '星、、。', id: 'mlo97960', icon: `${import.meta.env.BASE_URL}images/ui/dev-contact.jpg` };
+
+function AboutPage() {
+  return (
+    <div className="space-y-3 pb-6 text-[length:calc(14px*var(--fs))] leading-relaxed">
+      <HelpCard title="開発者">
+        <p className="text-xs text-sub">チーム名</p>
+        <p className="text-[length:calc(18px*var(--fs))] font-black">{TEAM.name}</p>
+        <p className="mt-3 text-xs text-sub">メンバー</p>
+        <ul className="mt-1.5 flex flex-wrap gap-2">
+          {TEAM.members.map((name) => (
+            <li key={name} className="rounded-full bg-bg px-3.5 py-1.5 font-bold">
+              {name}
+            </li>
+          ))}
+        </ul>
+      </HelpCard>
+
+      <HelpCard title="連絡先">
+        <p>不具合や気になることがあったら、Xで連絡してください。</p>
+        <a
+          href={`https://x.com/${CONTACT.id}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-3 flex items-center gap-3 rounded-2xl bg-bg px-3.5 py-3 hover:bg-line/50"
+        >
+          <img src={CONTACT.icon} alt="" width={48} height={48} className="size-12 shrink-0 rounded-full object-cover" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[length:calc(15px*var(--fs))] font-bold">{CONTACT.name}</span>
+            <span className="block truncate text-xs text-sub">X（Twitter） @{CONTACT.id}</span>
+          </span>
+          <Icon name="next" className="size-4 shrink-0 text-mute" />
+        </a>
+      </HelpCard>
     </div>
   );
 }
