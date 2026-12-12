@@ -12,8 +12,8 @@
 // =============================================================
 
 import { useState } from 'react';
-import { CONFIG, type StageId } from '../game/config';
-import { kindOf, stageOf } from '../game/rules';
+import type { StageId } from '../game/config';
+import { eggCracks, kindOf, stageOf } from '../game/rules';
 import type { Chara } from '../game/types';
 
 export type Face = 'normal' | 'happy' | 'surprised' | 'sad';
@@ -22,7 +22,7 @@ const missing = new Set<string>(); // 見つからなかった絵（何度も読
 
 export function charaSrc(kindId: string, stageId: StageId, face: Face, eggDays = 0) {
   const f = stageId === 'ultimate' && face !== 'surprised' ? 'normal' : face;
-  const file = stageId === 'egg' ? `egg-${Math.min(Math.max(eggDays, 0), CONFIG.EGG_DAYS - 1)}` : `${stageId}-${f}`;
+  const file = stageId === 'egg' ? `egg-${eggCracks(kindId, eggDays)}` : `${stageId}-${f}`;
   return `${import.meta.env.BASE_URL}images/chara/${kindId}/${file}.png`;
 }
 
@@ -35,7 +35,7 @@ export function CharaArt({ chara, face = 'normal', className = '' }: { chara: Ch
   return (
     <div className={`relative aspect-square ${className}`}>
       {missing.has(src) ? (
-        <Placeholder kindId={kind.id} color={kind.color} stageId={stage.id} face={face} cracks={chara.eggDays} />
+        <Placeholder kindId={kind.id} color={kind.color} stageId={stage.id} face={face} cracks={eggCracks(kind.id, chara.eggDays)} />
       ) : (
         <img
           src={src}
@@ -69,7 +69,7 @@ function Placeholder({
   face: Face;
   cracks: number;
 }) {
-  if (stageId === 'egg') return <Egg cracks={Math.min(cracks, CONFIG.EGG_DAYS - 1)} />;
+  if (stageId === 'egg') return <Egg cracks={cracks} />;
 
   // 段階が進むほど大きくなる
   const scale = stageId === 'baby' ? 0.72 : stageId === 'adult' ? 0.88 : 1;

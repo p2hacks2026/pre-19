@@ -235,7 +235,7 @@ function Party({ goHome }: { goHome: () => void }) {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-bold">{Rules.charaName(c)}</span>
                     <span className="block text-xs text-sub">
-                      {c.hatched ? `${Rules.stageOf(c).name}・Lv.${c.lv}・${persona(c).label}` : `卵（${c.eggDays}/${CONFIG.EGG_DAYS}日）`}
+                      {c.hatched ? `${Rules.stageOf(c).name}・Lv.${c.lv}・${persona(c).label}` : `卵（${c.eggDays}/${Rules.eggDaysOf(c.kind)}日）`}
                     </span>
                   </span>
                   <span className="shrink-0 rounded-full bg-blue-strong px-3 py-1 text-xs font-bold text-white">交代</span>
@@ -496,7 +496,7 @@ function HelpPage() {
           最終形態のさらに先にも、秘密の姿があるみたい…？（設定の「図鑑」で「？？？」になっています）
           </p>
           <p className="mt-2">
-            {Rules.rouletteKinds().length}体みんなを<b>完全体</b>（Lv.{C.STAGES.find((x) => x.id === C.GRADUATE_STAGE)!.minLv}）まで育てると、特別な卵が1回だけ届きます。最終形態まで育てる必要はありません。
+            {Rules.rouletteKinds().length}体みんなを<b>完全体</b>（Lv.{C.STAGES.find((x) => x.id === C.GRADUATE_STAGE)!.minLv}）まで育てると、特別な卵が1回だけ届きます（生まれるまで{C.EGG_DAYS_SPECIAL}日）。最終形態まで育てる必要はありません。
         </p>
       </HelpCard>
 
@@ -722,7 +722,7 @@ function ZukanDetail({ open, onClose }: { open: { kind: CharaKind; stage: Stage 
           </div>
           <dl className="text-[length:calc(14px*var(--fs))]">
             <Info label="姿" value={`${k.name}の${st.name}`} />
-            <Info label="進化に必要なLv" value={egg ? `その日のやることを全部終わらせた日が${CONFIG.EGG_DAYS}日で生まれる` : st.id === 'baby' ? 'Lv.1（卵から生まれたとき）' : `Lv.${st.minLv}`} />
+            <Info label="進化に必要なLv" value={egg ? `その日のやることを全部終わらせた日が${Rules.eggDaysOf(k.id)}日で生まれる` : st.id === 'baby' ? 'Lv.1（卵から生まれたとき）' : `Lv.${st.minLv}`} />
             <Info label="育てた性格" value={egg ? '—（生まれる前）' : entry?.personality ? `${persona(entry).label}（${persona(entry).about}）` : '—'} />
             <Info label="解放した日" value={entry?.date ? formatDate(entry.date) : '記録なし（この記録を始める前に解放）'} />
           </dl>
@@ -878,7 +878,7 @@ function CharaSettings({ goHome }: { goHome: () => void }) {
 /** 見た目: ライト／ダーク、アクセントの色、文字の大きさ */
 function LookSettings() {
   const state = useGame();
-  const set = (fn: (st: GameState['settings']) => void) => act((s) => fn(s.settings));
+  const set = (fn: (st: GameState['settings']) => void) => act((s) => void fn(s.settings));
   const accentId = state.settings.accent ?? 'blue';
   const charaAccent = accentOf({ ...state, settings: { ...state.settings, accent: 'chara' } });
   const choices = [...ACCENTS.map((a) => ({ id: a.id, name: a.name, color: a.strong })), { id: 'chara', name: 'キャラの色', color: charaAccent.strong }];

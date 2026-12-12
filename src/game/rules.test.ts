@@ -410,6 +410,18 @@ describe('とくべつな子・夜空の卵（12/12）', () => {
     expect(R.deliverStarEgg(s)).toEqual([]);
   });
 
+  it('夜空の卵だけは、孵化まで7日かかる（ver7）', () => {
+    const s = fresh();
+    s.chara = R.starEgg(DAY0);
+    expect([0, 1, 2, 3, 4, 5, 6].map((d) => R.eggCracks(special, d))).toEqual([0, 0, 0, 1, 1, 2, 2]);
+    expect([0, 1, 2].map((d) => R.eggCracks(others[0], d))).toEqual([0, 1, 2]);
+    R.addRoutine(s, { name: '散歩', days: [0, 1, 2, 3, 4, 5, 6], tag: '運動' });
+    clearDays(s, 6);
+    expect(s.chara).toMatchObject({ kind: special, hatched: false, eggDays: 6 });
+    clearDays(s, 1);
+    expect(s.chara).toMatchObject({ kind: special, hatched: true, lv: 1 });
+  });
+
   it('4種類だけでは とどかない', () => {
     const s = fresh();
     for (const kind of others.slice(0, -1)) s.zukan[R.zukanKey(kind, 'complete')] = { date: DAY0, personality: 'げんき', name: '' };

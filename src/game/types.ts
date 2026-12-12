@@ -123,7 +123,7 @@ export type GameEvent =
   | { type: 'failed' }
   | { type: 'lateDone'; affection: number }
   | { type: 'login'; bp: number; streak: number }
-  | { type: 'allDone'; bp: number }
+  | { type: 'allDone'; bp: number; count: number }
   | { type: 'fed'; amount: number }
   | { type: 'levelUp'; lv: number }
   | { type: 'evolve'; stage: Stage }

@@ -18,6 +18,7 @@
 
 import { animate, AnimatePresence, motion, useDragControls, useMotionValue, useTransform, type DragControls } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { celebrate } from '../chara/celebrate';
 import { CharaArt, type Face } from '../chara/CharaArt';
 import { CharaStage, charaCtl } from '../chara/CharaStage';
 import { roulette, RouletteOverlay } from '../chara/EggRoulette';
@@ -70,7 +71,9 @@ export function Home() {
   // ---------- 再生 ----------
   useEffect(() => {
     alive.current = true;
+    celebrate.setHome(true);
     return () => {
+      celebrate.setHome(false);
       alive.current = false;
     };
   }, []);
@@ -86,7 +89,8 @@ export function Home() {
         if (!q) break;
         try {
           // ver3（ラグ対策）: 1つのリアクションが 何かで止まっても、しばらくしたら次へ進む（ずっと押せなくならないように）
-          const limit = q.event.type === 'graduate' || q.event.type === 'left' || q.event.type === 'eggBroken' ? 20000 : 9000;
+          // お祝い画面（allDone）は、閉じるまで待つ
+          const limit = q.event.type === 'allDone' ? 600_000 : q.event.type === 'graduate' || q.event.type === 'left' || q.event.type === 'eggBroken' ? 20000 : 9000;
           const r = await Promise.race([
             playEvent(q, current, (c, f) => {
               current = c;
@@ -493,17 +497,18 @@ function LvGauge({ chara }: { chara: Chara }) {
 }
 
 function EggGauge({ chara }: { chara: Chara }) {
-  const left = CONFIG.EGG_DAYS - chara.eggDays;
+  const days = Rules.eggDaysOf(chara.kind); // 夜空の卵だけ7日（ver7）
+  const left = days - chara.eggDays;
   return (
     <>
       <p className="text-xs font-bold text-ink2">
-        生まれるまであと{left}日　今日 {chara.eggDays + 1} / {CONFIG.EGG_DAYS} 日目
+        生まれるまであと{left}日　今日 {chara.eggDays + 1} / {days} 日目
       </p>
-      <div className="flex gap-1">
-        {Array.from({ length: CONFIG.EGG_DAYS }, (_, i) => (
+      <div className="flex w-[218px] gap-1">
+        {Array.from({ length: days }, (_, i) => (
           <span
             key={i}
-            className={`h-2 w-[70px] rounded ${i < chara.eggDays ? 'bg-gauge' : i === chara.eggDays ? 'bg-[#b9e39a]' : 'bg-gauge-bg'}`}
+            className={`h-2 flex-1 rounded ${i < chara.eggDays ? 'bg-gauge' : i === chara.eggDays ? 'bg-[#b9e39a]' : 'bg-gauge-bg'}`}
           />
         ))}
       </div>
@@ -1079,10 +1084,12 @@ async function playEvent(
       await charaCtl.react(look.hatched ? 'hop' : 'wobble');
       return 'normal';
     case 'allDone':
-      buzz([40, 60, 40]);
+      // ver7: まず お祝い画面（ファンファーレ）。閉じたら キャラが喜ぶ（音は ファンファーレと重ならないように鳴らさない）
+      await wait(250);
+      await celebrate.flush();
       say(look.hatched ? pick(P.allDone) : pick(SERIFS.eggAllDone));
       show(look, 'surprised');
-      await charaCtl.react(look.hatched ? P.motion.allDone : 'wobble');
+      await charaCtl.react(look.hatched ? P.motion.allDone : 'wobble', { sound: null });
       return 'surprised';
     case 'login': {
       // その日はじめて開いた → 「〇日連続！」
@@ -1142,12 +1149,14 @@ async function playEvent(
       show(look, 'sad');
       await charaCtl.react('shake');
       return 'sad';
-    case 'eggCrack':
-      say(SERIFS.eggCrack(e.eggDays));
-      playSmallCrack(); // ver3: ひびが入る「パキッ」
+    case 'eggCrack': {
+      const cracked = Rules.eggCracks(look.kind, e.eggDays) > Rules.eggCracks(look.kind, look.eggDays);
+      say(SERIFS.eggCrack(Rules.eggDaysOf(look.kind) - e.eggDays, cracked));
+      if (cracked) playSmallCrack(); // ver3: ひびが入る「パキッ」
       show({ ...look, eggDays: e.eggDays }, 'normal');
       await charaCtl.react('wobble');
       return 'normal';
+    }
     case 'hatch': {
       say(SERIFS.hatchBefore);
       show(look, 'normal');

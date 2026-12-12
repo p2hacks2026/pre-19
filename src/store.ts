@@ -10,6 +10,7 @@
 // =============================================================
 
 import { useSyncExternalStore } from 'react';
+import { celebrate } from './chara/celebrate';
 import { stage } from './chara/stage';
 import { fx } from './chara/fx';
 import { CONFIG } from './game/config';
@@ -47,7 +48,9 @@ export function useGame(): GameState {
 export function act(fn: (draft: GameState) => GameEvent[] | void, origin?: DOMRect | null): GameEvent[] {
   const before = structuredClone(state.chara);
   const draft = structuredClone(state);
-  const events = fn(draft) || [];
+  // fn が配列でない値（代入した値など）を返しても、エラーで止まらないようにする（設定の「見た目」が反応しないバグの原因だった）
+  const result = fn(draft);
+  const events: GameEvent[] = Array.isArray(result) ? result : [];
   Rules.syncZukan(draft, Rules.today(draft)); // ver4: 新しく解放した姿を図鑑に記録する
   events.push(...Rules.deliverStarEgg(draft)); // ver5: 5種類とも完全体まで育っていたら、夜空の卵を届ける
   Rules.syncZukan(draft, Rules.today(draft)); // 届いた夜空の卵も図鑑に入れる
@@ -56,18 +59,16 @@ export function act(fn: (draft: GameState) => GameEvent[] | void, origin?: DOMRe
   saveState(state);
   emit();
 
-  // BPが増えたら、押した場所に「+20 BP」とすぐ出す。全部達成のボーナスは別に、少し上に大きく出す
+  // BPが増えたら、押した場所に「+20 BP」とすぐ出す（全部達成のボーナスは、お祝い画面に出す）
   if (origin) {
     const gained = events.reduce((sum, e) => sum + ((e.type === 'done' || e.type === 'login') && e.bp ? e.bp : 0), 0);
     if (gained > 0) fx.floatText(`+${gained} BP`, origin);
-    const bonus = events.find((e) => e.type === 'allDone');
-    if (bonus?.type === 'allDone' && bonus.bp > 0) {
-      const up = new DOMRect(origin.x, origin.y - 44, origin.width, origin.height);
-      setTimeout(() => fx.floatText(`全部達成ボーナス +${bonus.bp} BP`, up, true), 350);
-    }
     if (events.some((e) => e.type === 'lateDone')) fx.floatText('好感度 ♥ +' + CONFIG.AFFECTION_LATE, origin);
   }
   stage.enqueue(events, before, origin ?? null);
+  // ver7: 今日のやることが全部終わったら、お祝い画面を出す
+  const all = events.find((e) => e.type === 'allDone');
+  if (all?.type === 'allDone') celebrate.request({ count: all.count, bp: all.bp });
   return events;
 }
 
@@ -152,6 +153,7 @@ export function resetAll() {
   state = Rules.createInitialState();
   saveState(state);
   stage.reset();
+  celebrate.cancel();
   emit();
   checkDate(); // 消したあとも、今日のログインを完了にする（ver3）
 }

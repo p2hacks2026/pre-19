@@ -30,6 +30,7 @@ const CHARA_ACCENT: Record<string, string> = {
   mokumoku: 'blue',
   mochikko: 'green',
   tsunokko: 'purple',
+  hoshimajo: 'purple',
 };
 
 // ダークモードのときは、文字の色を少し明るくする（暗い下地でも読めるように）

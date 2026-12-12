@@ -8,6 +8,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { FxLayer } from './chara/fx';
+import { AllDoneScreen } from './components/AllDoneScreen';
 import { Icon, type IconName } from './components/icons';
 import { isOnboarded, markOnboarded, Onboarding } from './components/Onboarding';
 import { useTheme } from './components/theme';
@@ -133,6 +134,9 @@ export function App() {
       </nav>
 
       <FxLayer />
+
+      {/* 今日のやることが全部終わったときのお祝い（ver7。どのタブでも出る） */}
+      <AllDoneScreen />
     </div>
   );
 }

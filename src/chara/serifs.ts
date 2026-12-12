@@ -29,7 +29,8 @@ export const SERIFS = {
     '（中から寝息が聞こえる…）',
   ],
   cantFeedEgg: '（卵はまだ食べられない… 生まれたらBPをあげられるよ）',
-  eggCrack: (n: number) => `（卵にひびが入った… あと${CONFIG.EGG_DAYS - n}日）`,
+  /** cracked: その日に ひびがふえたか（夜空の卵は7日かかるので、ひびがふえない日もある） */
+  eggCrack: (left: number, cracked: boolean) => (cracked ? `（卵にひびが入った… あと${left}日）` : `（卵の中で何かがきらっと光った… あと${left}日）`),
   eggAllDone: ['（卵がぐらぐら揺れている…！ 今日の分が全部終わった！）', '（卵が嬉しそうに跳ねた！ 今日の分が全部終わった！）'],
   eggStreak: (n: number) => (n > 0 ? `（卵がぽかぽかしている… ${n}日続いているよ）` : '（卵が届いた。今日のやることを全部終わらせよう）'),
   lateEgg: '（卵が少し嬉しそう）',

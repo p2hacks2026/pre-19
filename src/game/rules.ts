@@ -135,6 +135,16 @@ export function kindOf(chara: Chara) {
   return CONFIG.CHARA_KINDS.find((k) => k.id === chara.kind) ?? CONFIG.CHARA_KINDS[0];
 }
 
+/** 卵が孵化するまでの日数。夜空の卵（とくべつな子）だけ長い（ver7） */
+export function eggDaysOf(kindId: string): number {
+  return kindId === specialKind()?.id ? CONFIG.EGG_DAYS_SPECIAL : CONFIG.EGG_DAYS;
+}
+
+/** 卵のひび（0〜2。絵は3枚）。3日の卵は1日ごと、7日の卵は 3日目・5日目にふえる */
+export function eggCracks(kindId: string, eggDays: number): number {
+  return Math.min(2, Math.max(0, Math.floor((eggDays * 3) / eggDaysOf(kindId))));
+}
+
 /** キャラの表示名。卵の間は、何が生まれるかわからないので「ふしぎな卵」 */
 export function charaName(chara: Chara): string {
   if (!chara.hatched) return '不思議な卵';
@@ -346,7 +356,7 @@ function checkAllDone(state: GameState, day: DateStr): GameEvent[] {
   const bp = state.chara.hatched ? CONFIG.ALL_DONE_BONUS : 0;
   state.bp += bp;
   (state.gained[day] ??= {}).bonus = bp;
-  return [{ type: 'allDone', bp }];
+  return [{ type: 'allDone', bp, count: items.length }];
 }
 
 // ---------- ログイン ----------
@@ -511,7 +521,7 @@ export function closeDay(state: GameState, dateStr: DateStr): GameEvent[] {
     state.zeroStreak = 0;
     if (!chara.hatched) {
       chara.eggDays += 1;
-      if (chara.eggDays >= CONFIG.EGG_DAYS) {
+      if (chara.eggDays >= eggDaysOf(chara.kind)) {
         Object.assign(chara, { hatched: true, lv: 1, maxLv: 1, exp: 0, affection: CONFIG.AFFECTION_START });
         events.push({ type: 'hatch', date: dateStr });
       } else {
