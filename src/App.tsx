@@ -12,6 +12,8 @@ import { AllDoneScreen } from './components/AllDoneScreen';
 import { Icon, type IconName } from './components/icons';
 import { isOnboarded, markOnboarded, Onboarding } from './components/Onboarding';
 import { useTheme } from './components/theme';
+import { VisitScreen } from './components/VisitScreen';
+import { parseVisit } from './game/share';
 import { checkDate, useGame } from './store';
 import { CalendarTab } from './tabs/CalendarTab';
 import { Home, HOME_TAB_EVENT } from './tabs/Home';
@@ -32,6 +34,7 @@ const TABS: { id: TabId; label: string; icon: IconName }[] = [
 export function App() {
   const [tab, setTab] = useState<TabId>('home');
   const [onboarded, setOnboarded] = useState(isOnboarded);
+  const [visit, setVisit] = useState(() => parseVisit(window.location)); // Xの投稿のリンクから開いたとき
   useTheme(useGame()); // 設定の見た目（ダークモード・色・文字の大きさ）
 
   // 開いたとき・アプリに戻ってきたとき、日付が変わっていたら判定する
@@ -56,6 +59,19 @@ export function App() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [tab]);
+
+  if (visit) {
+    return (
+      <VisitScreen
+        visit={visit}
+        isUser={onboarded}
+        onClose={() => {
+          window.history.replaceState(null, '', './'); // 読み直したとき、もう一度出ないように
+          setVisit(null);
+        }}
+      />
+    );
+  }
 
   if (!onboarded) {
     return (
