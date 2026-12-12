@@ -75,4 +75,5 @@
 - Notion（決定事項・タスク管理・デバッグの記録）
 - Discord（チームの連絡）
 - Claude Code（実装）
+- ibis Paint X（キャラクターデザイン）
 - 効果音: [Kenney](https://kenney.nl/)（CC0）、[Pixabay](https://pixabay.com/)
