@@ -953,7 +953,7 @@ function DataSettings({ restart }: { restart: () => void }) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `bikkuri-backup-${Rules.today(state)}.json`;
+    a.download = `yattamon-backup-${Rules.today(state)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     setMsg('ファイルに書き出しました');

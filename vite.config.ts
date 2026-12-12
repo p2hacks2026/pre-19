@@ -13,8 +13,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'images/**/*.png', 'images/**/*.svg'],
       manifest: {
-        name: 'ビックリモンスター',
-        short_name: 'ビックリ',
+        name: 'やったモン！',
+        short_name: 'やったモン！',
         description: 'タスクを終わらせて、キャラを驚かせて育てるTodoアプリ',
         lang: 'ja',
         theme_color: '#BCDCFF',
