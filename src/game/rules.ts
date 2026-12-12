@@ -48,6 +48,7 @@ export function createInitialState(now = new Date()): GameState {
     party: [],
     away: [],
     zukan: {},
+    starEgg: false,
     settings: { sound: true },
   };
 }
@@ -57,7 +58,7 @@ export function createInitialState(now = new Date()): GameState {
  * avoid に入っている種類（もう持っているキャラ）は、ほかに残っていれば出さない
  */
 export function newEgg(dateStr: DateStr, random = Math.random, avoid: string[] = []): Chara {
-  const all = CONFIG.CHARA_KINDS;
+  const all = rouletteKinds();
   const fresh = all.filter((k) => !avoid.includes(k.id));
   const kinds = fresh.length ? fresh : all;
   const ps = CONFIG.PERSONALITIES;
@@ -73,6 +74,43 @@ export function newEgg(dateStr: DateStr, random = Math.random, avoid: string[] =
     affection: CONFIG.AFFECTION_START,
     born: dateStr,
   };
+}
+
+/** ルーレットに出る種類（とくべつな子は入らない） */
+export function rouletteKinds() {
+  return CONFIG.CHARA_KINDS.filter((k) => !k.special);
+}
+
+/** とくべつな子（ホシマジョ） */
+export function specialKind() {
+  return CONFIG.CHARA_KINDS.find((k) => k.special);
+}
+
+/**
+ * 「夜空の卵」が とどく じゅんびが できたか（12/12）:
+ * ルーレットに出る種類を ぜんぶ 完全体まで育てて（図鑑の完全体がそろう）、まだ夜空の卵を もらっていない
+ */
+export function starEggReady(state: GameState): boolean {
+  if (state.starEgg || !specialKind()) return false;
+  return rouletteKinds().every((k) => !!state.zukan?.[zukanKey(k.id, CONFIG.GRADUATE_STAGE)]);
+}
+
+/** 夜空の卵（とくべつな子）。性格は いつもどおり ランダム */
+export function starEgg(dateStr: DateStr, random = Math.random): Chara {
+  return { ...newEgg(dateStr, random), kind: specialKind()!.id };
+}
+
+/**
+ * 次にとどく卵。ふだんは ルーレット（newEgg）。
+ * 5種類ぜんぶ 完全体まで育てたあとの 最初の1回だけ、夜空の卵がとどく
+ */
+export function nextEgg(state: GameState, dateStr: DateStr): Chara {
+  syncZukan(state, state.lastDate); // いま卒業した子も 図鑑に入れてから 数える
+  if (starEggReady(state)) {
+    state.starEgg = true;
+    return starEgg(dateStr);
+  }
+  return newEgg(dateStr, Math.random, ownedKinds(state));
 }
 
 /** アプリの中の「今日」（デモで進めた分を足す） */
@@ -345,7 +383,7 @@ export function feed(state: GameState, amount: number): GameEvent[] {
     chara.graduated = true;
     events.push({ type: 'graduate', name: charaName(chara) });
     state.party.push(chara);
-    state.chara = newEgg(state.lastDate, Math.random, ownedKinds(state));
+    state.chara = nextEgg(state, state.lastDate);
   }
   return events;
 }
@@ -463,7 +501,7 @@ export function closeDay(state: GameState, dateStr: DateStr): GameEvent[] {
   if (!chara.hatched) {
     // 卵の間にサボると割れる
     state.history.push({ ...chara, end: 'eggBroken', endDate: dateStr });
-    state.chara = newEgg(addDays(dateStr, 1), Math.random, ownedKinds(state));
+    state.chara = nextEgg(state, addDays(dateStr, 1));
     events.push({ type: 'eggBroken', unfinished, date: dateStr });
     return events;
   }
@@ -480,7 +518,7 @@ export function closeDay(state: GameState, dateStr: DateStr): GameEvent[] {
     // ver3: 家出するだけ。ぜんぶ終わらせた日が RETURN_AFTER_CLEAR_DAYS 日たまると、改心して帰ってくる
     state.away.push({ chara: { ...chara }, cleared: 0, since: dateStr });
     events.push({ type: 'left', name: charaName(chara), date: dateStr, reason: zeroOut ? 'zero' : 'affection' });
-    state.chara = newEgg(addDays(dateStr, 1), Math.random, ownedKinds(state));
+    state.chara = nextEgg(state, addDays(dateStr, 1));
     state.zeroStreak = 0;
   }
   return events;

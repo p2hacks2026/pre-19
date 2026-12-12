@@ -22,7 +22,7 @@ import * as Rules from '../game/rules';
 import { saveState } from '../game/storage';
 import type { GameEvent, GameState } from '../game/types';
 import { canVibrate } from '../chara/sfx';
-import { act, addDemoBp, demoBeforeNextStage, getState, nextDay, resetAll, useGame } from '../store';
+import { act, addDemoBp, demoBeforeNextStage, demoStarEgg, getState, nextDay, resetAll, useGame } from '../store';
 import { Hearts } from './Home';
 
 type View = 'profile' | 'history' | 'settings';
@@ -361,7 +361,7 @@ const SECTIONS: { id: Section; label: string; sub: string; icon: IconName }[] = 
   { id: 'sound', label: '音とバイブ', sub: '効果音・スマホのふるえ', icon: 'clock' },
   { id: 'data', label: 'データ', sub: '書き出し・読み込み・全部消す', icon: 'copy' },
   { id: 'help', label: 'ルールとヘルプ', sub: 'BPのもらい方・好感度の増え方と減り方', icon: 'list' },
-  { id: 'demo', label: '発表・デモ用', sub: '次の日へ進める・BPを増やす・次の姿の手前まで', icon: 'next' },
+  { id: 'demo', label: '発表・デモ用', sub: '次の日へ進める・BPを増やす・次の姿の手前まで・夜空の卵', icon: 'next' },
 ];
 
 function Settings({ back, goHome, restart }: { back: () => void; goHome: () => void; restart: () => void }) {
@@ -565,6 +565,20 @@ function DemoSettings({ goHome, restart }: { goHome: () => void; restart: () => 
         <ListRow sub={beforeNextSub(state)} onClick={() => demoBeforeNextStage() && goHome()}>
           次の姿の手前まで 進める
         </ListRow>
+        <ListRow
+          sub={
+            state.starEgg
+              ? 'もう とどいています（なかまか モンスター変更で 会えます）'
+              : `ほんとうは ${Rules.rouletteKinds().length}体ぜんぶを 完全体まで育てると とどく とくべつな卵。いまの子は なかまに入ります`
+          }
+          onClick={() => {
+            if (getState().starEgg) return;
+            demoStarEgg();
+            goHome();
+          }}
+        >
+          夜空の卵（6体目）を とどける
+        </ListRow>
         <ListRow sub="卵がとどく説明（はじめて①〜③）" onClick={restart}>
           はじめての説明をもう一度見る
         </ListRow>
@@ -583,8 +597,11 @@ function Zukan() {
   const state = useGame();
   const zukan = state.zukan ?? {};
   const [open, setOpen] = useState<{ kind: CharaKind; stage: Stage } | null>(null);
-  const total = CONFIG.CHARA_KINDS.length * CONFIG.STAGES.filter((st) => !st.secret).length;
-  const got = Object.keys(zukan).filter((k) => !CONFIG.STAGES.find((st) => k.endsWith(`:${st.id}`))?.secret).length;
+  // 12/12: とくべつな子（ホシマジョ）は、とどくまで 数に入れない（いることも ひみつ）
+  const specialKnown = (k: CharaKind) => !k.special || !!zukan[Rules.zukanKey(k.id, 'egg')];
+  const kinds = CONFIG.CHARA_KINDS.filter(specialKnown);
+  const total = kinds.length * CONFIG.STAGES.filter((st) => !st.secret).length;
+  const got = Object.keys(zukan).filter((k) => kinds.some((kk) => k.startsWith(`${kk.id}:`)) && !CONFIG.STAGES.find((st) => k.endsWith(`:${st.id}`))?.secret).length;
   return (
     <div className="space-y-3 pb-6">
       <p className="text-xs text-sub">
@@ -592,12 +609,38 @@ function Zukan() {
       </p>
       {CONFIG.CHARA_KINDS.map((k) => {
         const known = !!zukan[Rules.zukanKey(k.id, 'egg')];
+        if (k.special && !known) {
+          // とくべつな子: とどくまでは 絵も名前も出さず、ヒントだけ
+          return (
+            <div
+              key={k.id}
+              className="rounded-[24px] p-[2px]"
+              style={{ background: 'linear-gradient(135deg, #ffe27a, #a86ce0 45%, #5b3fb8)' }}
+            >
+              <div className="flex items-center gap-3 rounded-[22px] px-4 py-4 text-white" style={{ background: 'linear-gradient(160deg, #1d1645, #3a2672)' }}>
+                <span className="grid size-[64px] shrink-0 place-items-center rounded-full bg-white/10 text-[28px] font-black text-[#ffe27a]" aria-hidden="true">
+                  ？
+                </span>
+                <div>
+                  <p className="font-black">？？？　とくべつな子</p>
+                  <p className="mt-1 text-[length:calc(12px*var(--fs))] leading-relaxed text-white/80">
+                    {Rules.rouletteKinds().length}体みんなを 完全体まで育てて なかまに すると…？
+                  </p>
+                </div>
+              </div>
+            </div>
+          );
+        }
         return (
-          <Card key={k.id} className="!p-3.5">
+          <Card
+            key={k.id}
+            className={`!p-3.5 ${k.special ? 'ring-2 ring-[#a86ce0] ring-offset-2 ring-offset-bg' : ''}`}
+          >
             <p className="mb-2 flex items-center gap-2 font-black">
               <span className="size-3 rounded-full" style={{ background: known ? k.color : '#c9ceda' }} />
               {known ? k.name : '？？？'}
               {known && <span className="text-xs font-bold text-mute">（{k.egg}）</span>}
+              {known && k.special && <span className="ml-auto rounded-full bg-[#a86ce0] px-2 py-0.5 text-[11px] font-black text-white">とくべつ</span>}
             </p>
             <ul className="grid grid-cols-3 gap-2">
               {CONFIG.STAGES.map((st) => {

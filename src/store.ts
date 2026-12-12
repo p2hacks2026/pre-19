@@ -120,6 +120,19 @@ export function demoBeforeNextStage(): boolean {
   return true;
 }
 
+/**
+ * デモ用（12/12）: とくべつな子（ホシマジョ）の「夜空の卵」を いますぐ とどける。
+ * ほんとうは 5種類ぜんぶを 完全体まで育てると とどく。いま育てている子は なかまに入る（卵なら そのまま消える）
+ */
+export function demoStarEgg() {
+  act((s) => {
+    if (s.chara.hatched) s.party.push(s.chara);
+    s.starEgg = true;
+    s.chara = Rules.starEgg(Rules.today(s));
+    return [{ type: 'starEgg' }];
+  });
+}
+
 /** デモ用: アプリの中の日付を1日進める */
 export function nextDay() {
   act((s) => {

@@ -24,6 +24,11 @@ export interface CharaKind {
   forms: Partial<Record<StageId, string>>;
   /** 図鑑の「ひとこと」（ver4。カードを押すと出る説明。Figma「キャラデザまとめ v2」の変わったところから） */
   notes: Record<StageId, string>;
+  /**
+   * とくべつな子（12/12 追加: 6体目 ホシマジョ）。ルーレットには入らず、
+   * ほかの種類を ぜんぶ 完全体まで育てると 1回だけ「夜空の卵」で とどく
+   */
+  special?: boolean;
 }
 
 export const CONFIG = {
@@ -145,6 +150,20 @@ export const CONFIG = {
         complete: 'ツノの先に 星が ともり、たてがみと 小さな羽が ついた',
         final: '長い 金のツノと 大きな星、2対の羽。星座を あやつる ペガサス',
         ultimate: '聖なる光を まとった ペガサス。夜空の 星を ぜんぶ 友だちにしている',
+      },
+    },
+    {
+      // 12/12 追加: 6体目。チームの手描きの絵（Figma「キャラデザ 6体目（星と月のまほうつかい・案）」）
+      // 5種類ぜんぶを 完全体まで育てた人にだけ とどく（rules.ts の nextEgg）
+      id: 'hoshimajo', egg: '夜空の卵', name: 'ホシマジョ', color: '#A86CE0', special: true,
+      forms: { baby: 'ホシッコ', adult: 'ツキッコ', complete: 'マジョツキ', final: 'ホシマドウ', ultimate: 'ギンガマドウ' },
+      notes: {
+        egg: '夜空のような 紫の卵。5体みんなを 育てた人の ところにだけ 落ちてくる',
+        baby: '流れ星から うまれた 星の子。土星みたいな 輪っかが おきにいり',
+        adult: '星が まるくなって お月さまに なった。クレーターは ちょっと はずかしい',
+        complete: 'とんがり帽子と 星のつえを 手に入れた、見ならい まほうつかい',
+        final: '星の帽子に 魔導書。夜空の まほうを ぜんぶ おぼえた 大まほうつかい',
+        ultimate: '星の輪と 三日月を したがえた、銀河の まほうつかい',
       },
     },
   ] as CharaKind[],

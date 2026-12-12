@@ -4,6 +4,8 @@
 // 5色の卵が横にならんで流れていき、だんだんゆっくりになって、真ん中で止まった卵がとどく。
 // 卵の模様の色が、生まれる種類のヒント（赤=モチドラ、黄=クッキー …）。
 // 点滅はしない。横に流れて止まるだけ（発表の禁止表現に合わせる）。
+// 12/12: とくべつな子（ホシマジョ）はルーレットに出ない。roulette.play('hoshimajo') のときは
+//        かわりに「夜空の卵」の演出（StarEggScene）を出す。
 //
 // 使い方:
 //   <EggReel kind="mochidora" onLanded={...} />   … 画面の中に置く（はじめて①）
@@ -22,7 +24,7 @@ const ITEM = 92; // 卵1つぶんの幅（px）
 const LOOPS = 4; // 止まるまでに何周するか
 
 export function EggReel({ kind, onLanded, className = '' }: { kind: string; onLanded?: () => void; className?: string }) {
-  const kinds = CONFIG.CHARA_KINDS;
+  const kinds = CONFIG.CHARA_KINDS.filter((k) => !k.special);
   const target = Math.max(0, kinds.findIndex((k) => k.id === kind));
   // 何周かぶん並べて、最後に止まる卵が target になるようにする
   const strip = Array.from({ length: LOOPS * kinds.length + target + 2 }, (_, i) => kinds[i % kinds.length]);
@@ -104,9 +106,16 @@ export function RouletteOverlay() {
   );
   const kind = CONFIG.CHARA_KINDS.find((k) => k.id === req?.kind);
 
+  const done = async () => {
+    const r = current;
+    set(null);
+    r?.resolve();
+  };
+
   return (
     <AnimatePresence>
-      {req && kind && (
+      {req && kind?.special && <StarEggScene key="star" kindId={kind.id} onDone={done} />}
+      {req && kind && !kind.special && (
         <motion.div
           className="fixed inset-0 z-50 grid place-items-center bg-[#1f2945]/30 px-6"
           initial={{ opacity: 0 }}
@@ -127,14 +136,120 @@ export function RouletteOverlay() {
               className="mx-auto mt-4"
               onLanded={async () => {
                 await wait(900);
-                const r = current;
-                set(null);
-                r?.resolve();
+                await done();
               }}
             />
           </motion.div>
         </motion.div>
       )}
     </AnimatePresence>
+  );
+}
+
+// ---------- 夜空の卵（12/12: とくべつな子） ----------
+
+/** 夜空の小さな星（決まった位置。点滅はしない。最初に ゆっくり あらわれるだけ） */
+const SKY_STARS = [
+  [12, 14, 3], [28, 8, 2], [44, 20, 2], [63, 10, 3], [82, 16, 2], [90, 34, 2], [8, 40, 2], [22, 58, 3],
+  [76, 52, 2], [92, 66, 3], [14, 78, 2], [36, 86, 2], [58, 80, 3], [84, 88, 2], [50, 4, 2], [70, 30, 2],
+];
+
+/**
+ * 5種類ぜんぶを 完全体まで育てたときだけ出る 演出。
+ * 1. 画面が ゆっくり 夜の色になる（1.2秒かけて。急に暗くしない）
+ * 2. 流れ星が1つ、右上から ななめに すーっと落ちてくる
+ * 3. 着いたところで 夜空の卵が ふわっと あらわれる（光らせない・点滅しない）
+ */
+function StarEggScene({ kindId, onDone }: { kindId: string; onDone: () => void }) {
+  const [phase, setPhase] = useState<'fall' | 'landed'>('fall');
+  const reduce = prefersReducedMotion();
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      await wait(reduce ? 300 : 1300 + 1500);
+      if (cancelled) return;
+      setPhase('landed');
+      playSound('evolve3');
+      await wait(3200);
+      if (!cancelled) onDone();
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // 1回だけ
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <motion.div
+      className="fixed inset-0 z-50 overflow-hidden"
+      style={{ background: 'linear-gradient(180deg, #120e33 0%, #2a1c5c 60%, #4a2c7a 100%)' }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 1.2, ease: 'easeInOut' }}
+      role="dialog"
+      aria-label="夜空から 卵が とどいた"
+    >
+      {SKY_STARS.map(([x, y, r], i) => (
+        <motion.span
+          key={i}
+          className="absolute rounded-full bg-[#fff6c8]"
+          style={{ left: `${x}%`, top: `${y}%`, width: r * 2, height: r * 2 }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 0.85 }}
+          transition={{ delay: 0.6 + i * 0.05, duration: 1 }}
+        />
+      ))}
+
+      {/* 流れ星（右上 → まん中） */}
+      {!reduce && (
+        <motion.div
+          className="absolute top-[38%] left-1/2"
+          initial={{ x: 220, y: -320, opacity: 0 }}
+          animate={{ x: 0, y: 0, opacity: phase === 'landed' ? 0 : 1 }}
+          transition={{ delay: 1.3, duration: 1.5, ease: [0.25, 0.6, 0.3, 1], opacity: { duration: 0.4 } }}
+        >
+          <div className="relative -translate-x-1/2 -translate-y-1/2">
+            <span
+              className="absolute top-1/2 left-1/2 h-[6px] w-[150px] origin-left -translate-y-1/2 rounded-full"
+              style={{ rotate: '-55.5deg', background: 'linear-gradient(90deg, rgb(255 236 140 / 0.95), rgb(255 236 140 / 0))' }}
+            />
+            <svg viewBox="-10 -10 20 20" className="relative size-9" aria-hidden="true">
+              <path d="M0 -9 L2.6 -2.8 L9 -2.8 L3.8 1.4 L5.6 8 L0 4.2 L-5.6 8 L-3.8 1.4 L-9 -2.8 L-2.6 -2.8 Z" fill="#ffe66d" />
+            </svg>
+          </div>
+        </motion.div>
+      )}
+
+      {/* 夜空の卵 */}
+      <div className="absolute inset-x-0 top-[38%] grid -translate-y-1/2 place-items-center">
+        <motion.div
+          className="relative grid size-[280px] place-items-center"
+          initial={{ opacity: 0, scale: 0.4, y: 10 }}
+          animate={phase === 'landed' ? { opacity: 1, scale: 1, y: [10, -12, 0] } : { opacity: 0, scale: 0.4, y: 10 }}
+          transition={{ duration: 0.9, ease: 'easeOut' }}
+        >
+          <span className="absolute inset-4 rounded-full bg-[radial-gradient(circle,rgb(255_230_140/0.35),transparent_70%)]" />
+          <img src={charaSrc(kindId, 'egg', 'normal', 0)} alt="夜空の卵" draggable={false} className="relative size-full object-contain" />
+        </motion.div>
+      </div>
+
+      <div className="absolute inset-x-0 top-[60%] px-8 text-center text-white">
+        <AnimatePresence mode="wait">
+          {phase === 'fall' ? (
+            <motion.p key="a" className="text-lg font-black" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ delay: 0.8, duration: 0.8 }}>
+              夜空から 何かが おちてくる…
+            </motion.p>
+          ) : (
+            <motion.div key="b" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }}>
+              <p className="text-xl font-black">夜空の卵が とどいた！</p>
+              <p className="mt-2 text-sm text-white/80">5体みんなを 育てた あなたにだけ とどく、とくべつな卵</p>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </motion.div>
   );
 }

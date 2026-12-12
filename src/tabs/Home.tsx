@@ -42,6 +42,9 @@ type View = 'main' | 'grow';
 /** 下のタブバーの高さ（シートやパネルはこの上に置く） */
 const NAV = 'calc(env(safe-area-inset-bottom) + 75px)';
 
+/** とくべつな子（ホシマジョ）の卵か（12/12） */
+const isSpecial = (c: Chara) => !!Rules.kindOf(c).special;
+
 /** 下の「ホーム」タブを、ホームにいるときに押した（App.tsx から送る） */
 export const HOME_TAB_EVENT = 'home-tab-pressed';
 
@@ -1159,7 +1162,16 @@ async function playEvent(
       const egg = getState().chara;
       await roulette.play(egg.kind);
       show({ ...egg, hatched: false, eggDays: 0, lv: 0, exp: 0 }, 'normal');
-      say(`${SERIFS.newEgg} 前の子には「その他」の モンスター変更で いつでも会えるよ`);
+      say(`${isSpecial(egg) ? SERIFS.starEgg : SERIFS.newEgg} 前の子には「その他」の モンスター変更で いつでも会えるよ`);
+      await charaCtl.react('rollIn');
+      return 'normal';
+    }
+    case 'starEgg': {
+      // 12/12: とくべつな子の「夜空の卵」（デモ用ボタンから）。ほんとうは 卒業などで 新しい卵がとどくときに 出る
+      const egg = getState().chara;
+      await roulette.play(egg.kind);
+      show(egg, 'normal');
+      say(SERIFS.starEgg);
       await charaCtl.react('rollIn');
       return 'normal';
     }
@@ -1188,7 +1200,7 @@ async function playEvent(
       const egg = getState().chara;
       await roulette.play(egg.kind);
       show({ ...egg, hatched: false, eggDays: 0, lv: 0, exp: 0 }, 'normal');
-      say(SERIFS.newEgg);
+      say(isSpecial(egg) ? SERIFS.starEgg : SERIFS.newEgg);
       await charaCtl.react('rollIn');
       return 'normal';
     }

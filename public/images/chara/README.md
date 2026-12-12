@@ -10,6 +10,8 @@ public/images/chara/<種類>/<段階>-<表情>.png     … うまれたあと
 ```
 
 - 種類: `mochidora`（モチドラ）/ `cookie`（クッキー）/ `mokumoku`（モクモク）/ `mochikko`（もちっこ）/ `tsunokko`（ツノッコ）
+  - `hoshimajo`（ホシマジョ・6体目・12/12）はチームの手描きの絵。表情差分・卵のひび・Lv50 は、その目と口をプログラムで描きかえて作った。
+    ルーレットには出ず、5種類ぜんぶを完全体まで育てると「夜空の卵」でとどく（`config.ts` の `special`）
   - 増やすときは `src/game/config.ts` の `CHARA_KINDS` にも足す
 - 段階: `baby`（幼体）/ `adult`（成体）/ `complete`（完全体・3段階目）/ `final`（最終形態・4段階目）/ `ultimate`（超最終形態・Lv50・ひみつ）
 - 表情: `normal`（ふつう）/ `happy`（うれしい）/ `surprised`（びっくり）/ `sad`（がっかり）

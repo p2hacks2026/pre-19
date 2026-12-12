@@ -80,6 +80,8 @@ export interface GameState {
    * date = 解放した日（ver4 より前に解放していた姿は null）、personality = そのとき育てていた子の性格
    */
   zukan: Record<string, ZukanEntry>;
+  /** 12/12: とくべつな子（ホシマジョ）の「夜空の卵」を もうもらったか（1回だけ とどく） */
+  starEgg: boolean;
   settings: {
     sound: boolean;
     vibrate?: boolean; // 震える（Android だけ。iPhone の Safari は対応していない）
@@ -130,4 +132,5 @@ export type GameEvent =
   | { type: 'graduate'; name: string }
   | { type: 'returned'; name: string; date: DateStr }
   | { type: 'switch' }
+  | { type: 'starEgg' }
   | { type: 'talk' };

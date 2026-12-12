@@ -349,3 +349,45 @@ describe('図鑑の記録（ver4）', () => {
     expect(s.zukan[R.zukanKey(s.chara.kind, 'complete')]).toBeUndefined();
   });
 });
+
+describe('とくべつな子・夜空の卵（12/12）', () => {
+  const completeLv = CONFIG.STAGES.find((x) => x.id === 'complete')!.minLv;
+  const special = CONFIG.CHARA_KINDS.find((k) => k.special)!.id;
+  const others = CONFIG.CHARA_KINDS.filter((k) => !k.special).map((k) => k.id);
+
+  /** kind の子を 完全体の1つ手前まで育てて、あと少しで卒業にする */
+  function nearComplete(s: GameState, kind: string) {
+    hatch(s, completeLv - 1);
+    Object.assign(s.chara, { kind, exp: R.expToNext(completeLv - 1) - 10 });
+    s.bp = 100;
+  }
+
+  it('ルーレット（ふつうの卵）には ぜったいに出ない', () => {
+    for (let i = 0; i < 50; i++) expect(R.newEgg(DAY0, () => i / 50).kind).not.toBe(special);
+  });
+
+  it('5種類ぜんぶを完全体まで育てた次の卵だけ、夜空の卵がとどく。2回目はない', () => {
+    const s = fresh();
+    for (const [i, kind] of others.entries()) {
+      nearComplete(s, kind);
+      R.feed(s, 30);
+      R.syncZukan(s, DAY0);
+      if (i < others.length - 1) expect(s.chara.kind).not.toBe(special);
+    }
+    expect(s.chara.kind).toBe(special);
+    expect(s.chara.hatched).toBe(false);
+    expect(s.starEgg).toBe(true);
+    // もう一度卒業しても、もう夜空の卵は来ない
+    nearComplete(s, others[0]);
+    R.feed(s, 30);
+    expect(s.chara.kind).not.toBe(special);
+  });
+
+  it('4種類だけでは とどかない', () => {
+    const s = fresh();
+    for (const kind of others.slice(0, -1)) s.zukan[R.zukanKey(kind, 'complete')] = { date: DAY0, personality: 'げんき', name: '' };
+    expect(R.starEggReady(s)).toBe(false);
+    s.zukan[R.zukanKey(others.at(-1)!, 'complete')] = { date: DAY0, personality: 'げんき', name: '' };
+    expect(R.starEggReady(s)).toBe(true);
+  });
+});
