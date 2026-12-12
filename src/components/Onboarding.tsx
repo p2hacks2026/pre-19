@@ -12,7 +12,7 @@ import { CONFIG } from '../game/config';
 import * as Rules from '../game/rules';
 import { act, useGame } from '../store';
 import { TaskForm } from '../tabs/Tasks';
-import { BangBadge, SCENE_SRC } from './icons';
+import { SCENE_SRC } from './icons';
 import { inputClass, MainButton, Sheet } from './ui';
 
 const KEY = 'bikkuri-onboarded';
@@ -157,11 +157,17 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
               title="さあ、始めよう！"
               text={
                 <>
-                  タスクを終わらせるたびに <BangBadge size={16} /> がたまって、
+                  やることを終わらせるたびに、卵が温まっていくよ。
                   <br />
-                  卵が温まっていくよ。
-                  <br />
-                  まずは今日のタスクを1つ入れてみよう。
+                  {Rules.needsStarterRoutines(state) ? (
+                    <>
+                      {CONFIG.STARTER_ROUTINES.map((r) => `「${r.name}」`).join('')}は
+                      <br />
+                      毎日のルーティンに入れておいたよ。
+                    </>
+                  ) : (
+                    'まずは今日のやることを1つ終わらせてみよう。'
+                  )}
                 </>
               }
               chips={
@@ -195,6 +201,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
               disabled={!userName.trim()}
               onNext={() => {
                 act((s) => {
+                  Rules.addStarterRoutines(s);
                   s.settings.userName = userName.trim();
                 });
                 onDone();

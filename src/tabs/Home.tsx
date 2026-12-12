@@ -649,7 +649,11 @@ function TodaySheet({
   busy: boolean;
   onClose: () => void;
 }) {
-  const [mode, setMode] = useState<'task' | 'routine'>('task');
+  // タスクが残っていなくて ルーティンが残っているときは、ルーティンから見せる（はじめての人は ルーティンだけのことが多い）
+  const [mode, setMode] = useState<'task' | 'routine'>(() => {
+    const todo = (type: DayItem['type']) => items.some((i) => i.type === type && i.status === 'todo');
+    return !todo('task') && todo('routine') ? 'routine' : 'task';
+  });
   const [editing, setEditing] = useState<Task | null>(null);
   const [viewing, setViewing] = useState<DayItem | null>(null); // 行を押して開いた「くわしく」（ver6）
   const [menuFor, setMenuFor] = useState<string | null>(null);

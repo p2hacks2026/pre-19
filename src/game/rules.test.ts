@@ -456,3 +456,29 @@ describe('とくべつな子・夜空の卵（12/12）', () => {
     expect(R.deliverSpecialEgg(s)).toEqual([]);
   });
 });
+
+describe('はじめての人のルーティン', () => {
+  it('毎日のルーティンが最初から入り、開くだけの日は「全部できた日」にならない', () => {
+    const s = fresh();
+    R.addStarterRoutines(s);
+    expect(s.routines.map((r) => r.name)).toEqual(CONFIG.STARTER_ROUTINES.map((r) => r.name));
+    expect(R.itemsForDay(s, DAY0).filter((i) => i.type === 'routine')).toHaveLength(CONFIG.STARTER_ROUTINES.length);
+    clearDays(s, 1);
+    expect(s.streak).toBe(1);
+    R.login(s, NOW);
+    s.dayOffset += 1;
+    R.advanceTo(s, R.today(s, NOW));
+    expect(s.streak).toBe(0);
+  });
+
+  it('ルーティンがある人・説明をもう一度見ている人には足さない', () => {
+    const s = fresh();
+    R.addStarterRoutines(s);
+    R.addStarterRoutines(s);
+    expect(s.routines).toHaveLength(CONFIG.STARTER_ROUTINES.length);
+    s.settings.userName = 'たろう';
+    s.routines = []; // 自分で消した
+    R.addStarterRoutines(s);
+    expect(s.routines).toEqual([]);
+  });
+});

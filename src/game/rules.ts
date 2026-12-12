@@ -275,6 +275,17 @@ export function addRoutine(state: GameState, input: RoutineInput) {
   return routine;
 }
 
+/** はじめての人か（まだ名前を入れていなくて、ルーティンもない）。説明をもう一度見ている人には false */
+export function needsStarterRoutines(state: GameState): boolean {
+  return !state.settings.userName && state.routines.length === 0;
+}
+
+/** はじめての人に、毎日のルーティンを入れておく（説明の「始める」を押したとき。名前を入れる前に呼ぶ） */
+export function addStarterRoutines(state: GameState) {
+  if (!needsStarterRoutines(state)) return;
+  for (const r of CONFIG.STARTER_ROUTINES) addRoutine(state, { ...r, days: [0, 1, 2, 3, 4, 5, 6], time: null });
+}
+
 export function updateRoutine(state: GameState, id: string, input: RoutineInput) {
   const r = state.routines.find((x) => x.id === id);
   if (r) Object.assign(r, input);
