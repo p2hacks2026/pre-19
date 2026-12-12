@@ -11,7 +11,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg', 'images/**/*.png', 'images/**/*.svg'],
+      includeAssets: ['favicon.png', 'apple-touch-icon.png', 'images/**/*.png', 'images/**/*.svg'],
       manifest: {
         name: 'やったモン！',
         short_name: 'やったモン！',
@@ -21,7 +21,12 @@ export default defineConfig({
         background_color: '#F3F5F9',
         display: 'standalone',
         start_url: '.',
-        icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+        icons: [
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          // Android で丸く切り抜かれても「！」が欠けないように、左上に余白を足したもの
+          { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
       },
     }),
   ],
