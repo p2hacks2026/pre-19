@@ -44,7 +44,11 @@ type View = 'main' | 'grow';
 const NAV = 'calc(env(safe-area-inset-bottom) + 75px)';
 
 /** とくべつな子（ホシマジョ）の卵か（12/12） */
-const isSpecial = (c: Chara) => !!Rules.kindOf(c).special;
+/** 新しい卵が届いたときのナレーション（夜空の卵・太陽の卵は とくべつ） */
+const eggLine = (c: Chara) => {
+  const sp = Rules.kindOf(c).special;
+  return sp === 'star' ? SERIFS.starEgg : sp === 'sun' ? SERIFS.sunEgg : SERIFS.newEgg;
+};
 
 /** 下の「ホーム」タブを、ホームにいるときに押した（App.tsx から送る） */
 export const HOME_TAB_EVENT = 'home-tab-pressed';
@@ -497,7 +501,7 @@ function LvGauge({ chara }: { chara: Chara }) {
 }
 
 function EggGauge({ chara }: { chara: Chara }) {
-  const days = Rules.eggDaysOf(chara.kind); // 夜空の卵だけ7日（ver7）
+  const days = Rules.eggDaysOf(chara.kind); // とくべつな卵だけ7日（ver7）
   const left = days - chara.eggDays;
   return (
     <>
@@ -1201,7 +1205,7 @@ async function playEvent(
       const egg = getState().chara;
       await roulette.play(egg.kind);
       show({ ...egg, hatched: false, eggDays: 0, lv: 0, exp: 0 }, 'normal');
-      say(`${isSpecial(egg) ? SERIFS.starEgg : SERIFS.newEgg} ${SERIFS.partyHint}`);
+      say(`${eggLine(egg)} ${SERIFS.partyHint}`);
       await charaCtl.react('rollIn');
       return 'normal';
     }
@@ -1211,11 +1215,11 @@ async function playEvent(
       await wait(1300);
       return 'normal';
     case 'starEgg': {
-      // 12/12: とくべつな子の「夜空の卵」（デモ用ボタン・すでに5種類とも育て終わっていたとき）。ふだんは 卒業などで 新しい卵がとどくときに 出る
+      // 12/12: とくべつな子の「夜空の卵」「太陽の卵」（デモ用ボタン・すでに条件がそろっていたとき）。ふだんは 卒業などで 新しい卵がとどくときに 出る
       const egg = getState().chara;
       await roulette.play(egg.kind);
       show(egg, 'normal');
-      say(look.hatched ? `${SERIFS.starEgg} ${SERIFS.partyHint}` : SERIFS.starEgg);
+      say(look.hatched ? `${eggLine(egg)} ${SERIFS.partyHint}` : eggLine(egg));
       await charaCtl.react('rollIn');
       return 'normal';
     }
@@ -1244,7 +1248,7 @@ async function playEvent(
       const egg = getState().chara;
       await roulette.play(egg.kind);
       show({ ...egg, hatched: false, eggDays: 0, lv: 0, exp: 0 }, 'normal');
-      say(isSpecial(egg) ? SERIFS.starEgg : SERIFS.newEgg);
+      say(eggLine(egg));
       await charaCtl.react('rollIn');
       return 'normal';
     }

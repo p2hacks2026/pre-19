@@ -52,8 +52,8 @@ export function act(fn: (draft: GameState) => GameEvent[] | void, origin?: DOMRe
   const result = fn(draft);
   const events: GameEvent[] = Array.isArray(result) ? result : [];
   Rules.syncZukan(draft, Rules.today(draft)); // ver4: 新しく解放した姿を図鑑に記録する
-  events.push(...Rules.deliverStarEgg(draft)); // ver5: 5種類とも完全体まで育っていたら、夜空の卵を届ける
-  Rules.syncZukan(draft, Rules.today(draft)); // 届いた夜空の卵も図鑑に入れる
+  events.push(...Rules.deliverSpecialEgg(draft)); // ver5: 条件がそろっていたら、夜空の卵・太陽の卵を届ける
+  Rules.syncZukan(draft, Rules.today(draft)); // 届いた卵も図鑑に入れる
   Rules.numberCharas(draft); // ver6: 新しく届いた子に、手に入れた順の番号を付ける
   state = draft;
   saveState(state);
@@ -95,7 +95,7 @@ function checkDateNow() {
   }
   if (state.logins[day] !== true) act((s) => Rules.login(s));
   // ver5: 6体目が入る前に5種類とも育て終わっていたデータでは、開いたときに夜空の卵を届ける
-  if (Rules.starEggReady(state)) act(() => []);
+  if (Rules.specialEggReady(state)) act(() => []);
 }
 
 /** デモ用: BPを増やす（タスクを入れなくても成長を見せられる） */
@@ -127,14 +127,13 @@ export function demoBeforeNextStage(): boolean {
 }
 
 /**
- * デモ用（12/12）: とくべつな子（ホシマジョ）の「夜空の卵」を いますぐ とどける。
- * ほんとうは 5種類ぜんぶを 完全体まで育てると とどく。いま育てている子は なかまに入る（卵なら そのまま消える）
+ * デモ用（12/12）: とくべつな子の「夜空の卵」「太陽の卵」を いますぐ とどける。
+ * ほんとうは 5種類ぜんぶ（太陽の卵は ホシマジョ）を 完全体まで育てると とどく。いま育てている子は なかまに入る（卵なら そのまま消える）
  */
-export function demoStarEgg() {
+export function demoSpecialEgg(which: Rules.SpecialEgg) {
   act((s) => {
     if (s.chara.hatched) s.party.push(s.chara);
-    s.starEgg = true;
-    s.chara = Rules.starEgg(Rules.today(s));
+    s.chara = Rules.takeSpecialEgg(s, which, Rules.today(s));
     return [{ type: 'starEgg' }];
   });
 }

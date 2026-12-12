@@ -26,9 +26,11 @@ export interface CharaKind {
   notes: Record<StageId, string>;
   /**
    * とくべつな子（12/12 追加: 6体目 ホシマジョ）。ルーレットには入らず、
-   * ほかの種類を ぜんぶ 完全体まで育てると 1回だけ「夜空の卵」で とどく
+   * 条件を満たすと 1回だけ とくべつな卵で とどく（rules.ts の specialEggReady）
+   *   'star' … 夜空の卵（ホシマジョ）。ほかの種類を ぜんぶ 完全体まで育てる
+   *   'sun'  … 太陽の卵（ヒナタドリ）。ホシマジョを 完全体まで育てる（夜が明ける）
    */
-  special?: boolean;
+  special?: 'star' | 'sun';
 }
 
 export const CONFIG = {
@@ -48,7 +50,7 @@ export const CONFIG = {
 
   // 卵が孵化するまでの日数（全部終わらせた日を数える）
   EGG_DAYS: 3,
-  // 夜空の卵（とくべつな子 ホシマジョ）だけは 1週間かかる（ver7）
+  // とくべつな卵（夜空の卵・太陽の卵）だけは 1週間かかる（ver7）
   EGG_DAYS_SPECIAL: 7,
 
   // 毎日かならず付く「ログイン」タスクの名前（アプリを開くと自動で達成。12/11 決定）
@@ -157,7 +159,7 @@ export const CONFIG = {
     {
       // 12/12 追加: 6体目。チームの手描きの絵（Figma「キャラデザ 6体目（星と月のまほうつかい・案）」）
       // 5種類ぜんぶを 完全体まで育てた人にだけ とどく（rules.ts の nextEgg）
-      id: 'hoshimajo', egg: '夜空の卵', name: 'ホシマジョ', color: '#A86CE0', special: true,
+      id: 'hoshimajo', egg: '夜空の卵', name: 'ホシマジョ', color: '#A86CE0', special: 'star',
       forms: { baby: 'ホシッコ', adult: 'ツキッコ', complete: 'マジョツキ', final: 'ホシマドウ', ultimate: 'ギンガマドウ' },
       notes: {
         egg: '夜空のような紫の卵。5体みんなを育てた人のところにだけ落ちてくる',
@@ -166,6 +168,20 @@ export const CONFIG = {
         complete: 'とんがり帽子と星の杖を手に入れた、見習い魔法使い',
         final: '星の帽子に魔導書。夜空の魔法を全部覚えた大魔法使い',
         ultimate: '星の輪と三日月を従えた、銀河の魔法使い',
+      },
+    },
+    {
+      // 12/12 追加: 7体目。ホシマジョ（夜・星と月）と対になる、太陽の子（Figma「キャラデザ 炎キャラ（進化・案）」）
+      // ホシマジョを 完全体まで育てた人にだけ とどく（rules.ts の nextEgg）
+      id: 'hinatadori', egg: '太陽の卵', name: 'ヒナタドリ', color: '#F08A00', special: 'sun',
+      forms: { baby: 'ヒノッコ', adult: 'ヒナタッコ', complete: 'ヒヨクドラ', final: 'タイヨウチョウ', ultimate: 'ニチリンオウ' },
+      notes: {
+        egg: '黒い殻に小さな太陽が宿った卵。長い夜が明けた朝にだけ昇ってくる',
+        baby: '朝日のひとかけらから生まれた火の子。そばにいると、ぽかぽか温かい',
+        adult: '日なたが大好き。胸のスカーフの太陽マークがお気に入り',
+        complete: '炎の翼と黒い鎧を手に入れた、朝を守る翼竜',
+        final: '太陽の輪を背負って空を舞う鳥。羽ばたくたびに朝が来る',
+        ultimate: '大きな日輪を従えた太陽の王。銀河の魔法使いと一緒に、昼と夜を見守っている',
       },
     },
   ] as CharaKind[],

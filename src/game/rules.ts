@@ -14,7 +14,7 @@
 // state は直接書き換えるので、画面側（store.ts）はコピーを渡してから呼ぶ。
 // =============================================================
 
-import { CONFIG, type Stage } from './config';
+import { CONFIG, type CharaKind, type Stage } from './config';
 import { addDays, toDateStr, weekdayOf, type DateStr } from './date';
 import type { Chara, DayItem, GameEvent, GameState, Status } from './types';
 
@@ -49,6 +49,7 @@ export function createInitialState(now = new Date()): GameState {
     away: [],
     zukan: {},
     starEgg: false,
+    sunEgg: false,
     settings: { sound: true },
   };
 }
@@ -81,9 +82,17 @@ export function rouletteKinds() {
   return CONFIG.CHARA_KINDS.filter((k) => !k.special);
 }
 
-/** とくべつな子（ホシマジョ） */
-export function specialKind() {
-  return CONFIG.CHARA_KINDS.find((k) => k.special);
+/** とくべつな卵の種類。star = 夜空の卵（ホシマジョ）、sun = 太陽の卵（ヒナタドリ） */
+export type SpecialEgg = NonNullable<CharaKind['special']>;
+
+/** とくべつな子 */
+export function specialKind(which: SpecialEgg) {
+  return CONFIG.CHARA_KINDS.find((k) => k.special === which)!;
+}
+
+/** その種類を 完全体まで育てたことがあるか（図鑑で調べる） */
+function grown(state: GameState, kindId: string): boolean {
+  return !!state.zukan?.[zukanKey(kindId, CONFIG.GRADUATE_STAGE)];
 }
 
 /**
@@ -91,38 +100,48 @@ export function specialKind() {
  * ルーレットに出る種類を ぜんぶ 完全体まで育てて（図鑑の完全体がそろう）、まだ夜空の卵を もらっていない
  */
 export function starEggReady(state: GameState): boolean {
-  if (state.starEgg || !specialKind()) return false;
-  return rouletteKinds().every((k) => !!state.zukan?.[zukanKey(k.id, CONFIG.GRADUATE_STAGE)]);
+  return !state.starEgg && rouletteKinds().every((k) => grown(state, k.id));
 }
 
-/** 夜空の卵（とくべつな子）。性格は いつもどおり ランダム */
-export function starEgg(dateStr: DateStr, random = Math.random): Chara {
-  return { ...newEgg(dateStr, random), kind: specialKind()!.id };
+/** 「太陽の卵」が とどく じゅんびが できたか（12/12）: ホシマジョを 完全体まで育てて、まだ太陽の卵を もらっていない */
+export function sunEggReady(state: GameState): boolean {
+  return !state.sunEgg && grown(state, specialKind('star').id);
+}
+
+/** いま とどけられる とくべつな卵（なければ null） */
+export function specialEggReady(state: GameState): SpecialEgg | null {
+  return starEggReady(state) ? 'star' : sunEggReady(state) ? 'sun' : null;
+}
+
+/** とくべつな卵を作って「もらった」にする。性格は いつもどおり ランダム */
+export function takeSpecialEgg(state: GameState, which: SpecialEgg, dateStr: DateStr): Chara {
+  if (which === 'star') state.starEgg = true;
+  else state.sunEgg = true;
+  return { ...newEgg(dateStr), kind: specialKind(which).id };
 }
 
 /**
  * 次にとどく卵。ふだんは ルーレット（newEgg）。
- * 5種類ぜんぶ 完全体まで育てたあとの 最初の1回だけ、夜空の卵がとどく
+ * 5種類ぜんぶ 完全体まで育てたあとの 最初の1回だけ、夜空の卵がとどく。
+ * そのホシマジョを 完全体まで育てたあとの 最初の1回だけ、太陽の卵がとどく
  */
 export function nextEgg(state: GameState, dateStr: DateStr): Chara {
   syncZukan(state, state.lastDate); // いま卒業した子も 図鑑に入れてから 数える
-  if (starEggReady(state)) {
-    state.starEgg = true;
-    return starEgg(dateStr);
-  }
+  const special = specialEggReady(state);
+  if (special) return takeSpecialEgg(state, special, dateStr);
   return newEgg(dateStr, Math.random, ownedKinds(state));
 }
 
 /**
- * 条件がそろっていたら、次の卵を待たずに夜空の卵を届ける（ver5）。
+ * 条件がそろっていたら、次の卵を待たずに とくべつな卵（夜空の卵・太陽の卵）を届ける（ver5）。
  * 前は「次の卵がとどくとき」にしか調べなかったので、6体目が入る前に5種類とも育て終わっていたデータでは
  * 最終形態・超最終形態まで育てても届かなかった。いま育てている子（卵も）は なかまに入るので、消えない
  */
-export function deliverStarEgg(state: GameState): GameEvent[] {
-  if (!starEggReady(state)) return [];
+export function deliverSpecialEgg(state: GameState): GameEvent[] {
+  const special = specialEggReady(state);
+  if (!special) return [];
   state.party.push(state.chara);
-  state.chara = starEgg(state.lastDate);
-  state.starEgg = true;
+  state.chara = takeSpecialEgg(state, special, state.lastDate);
   return [{ type: 'starEgg' }];
 }
 
@@ -135,9 +154,9 @@ export function kindOf(chara: Chara) {
   return CONFIG.CHARA_KINDS.find((k) => k.id === chara.kind) ?? CONFIG.CHARA_KINDS[0];
 }
 
-/** 卵が孵化するまでの日数。夜空の卵（とくべつな子）だけ長い（ver7） */
+/** 卵が孵化するまでの日数。とくべつな卵だけ長い（ver7） */
 export function eggDaysOf(kindId: string): number {
-  return kindId === specialKind()?.id ? CONFIG.EGG_DAYS_SPECIAL : CONFIG.EGG_DAYS;
+  return CONFIG.CHARA_KINDS.find((k) => k.id === kindId)?.special ? CONFIG.EGG_DAYS_SPECIAL : CONFIG.EGG_DAYS;
 }
 
 /** 卵のひび（0〜2。絵は3枚）。3日の卵は1日ごと、7日の卵は 3日目・5日目にふえる */

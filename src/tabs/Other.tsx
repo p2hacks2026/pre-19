@@ -22,7 +22,7 @@ import * as Rules from '../game/rules';
 import { saveState } from '../game/storage';
 import type { GameEvent, GameState } from '../game/types';
 import { canVibrate } from '../chara/sfx';
-import { act, addDemoBp, demoBeforeNextStage, demoStarEgg, getState, nextDay, resetAll, useGame } from '../store';
+import { act, addDemoBp, demoBeforeNextStage, demoSpecialEgg, getState, nextDay, resetAll, useGame } from '../store';
 import { Hearts } from './Home';
 
 type View = 'profile' | 'history' | 'settings';
@@ -361,7 +361,7 @@ const SECTIONS: { id: Section; label: string; sub: string; icon: IconName }[] = 
   { id: 'sound', label: '音とバイブ', sub: '効果音・スマホの震え', icon: 'clock' },
   { id: 'data', label: 'データ', sub: '書き出し・読み込み・全部消す', icon: 'copy' },
   { id: 'help', label: 'ルールとヘルプ', sub: 'BPのもらい方・好感度の増え方と減り方', icon: 'list' },
-  { id: 'demo', label: '発表・デモ用', sub: '次の日へ進める・BPを増やす・次の姿の手前まで・夜空の卵', icon: 'next' },
+  { id: 'demo', label: '発表・デモ用', sub: '次の日へ進める・BPを増やす・次の姿の手前まで・特別な卵', icon: 'next' },
 ];
 
 function Settings({ back, goHome, restart }: { back: () => void; goHome: () => void; restart: () => void }) {
@@ -496,7 +496,7 @@ function HelpPage() {
           最終形態のさらに先にも、秘密の姿があるみたい…？（設定の「図鑑」で「？？？」になっています）
           </p>
           <p className="mt-2">
-            {Rules.rouletteKinds().length}体みんなを<b>完全体</b>（Lv.{C.STAGES.find((x) => x.id === C.GRADUATE_STAGE)!.minLv}）まで育てると、特別な卵が1回だけ届きます（生まれるまで{C.EGG_DAYS_SPECIAL}日）。最終形態まで育てる必要はありません。
+            {Rules.rouletteKinds().length}体みんなを<b>完全体</b>（Lv.{C.STAGES.find((x) => x.id === C.GRADUATE_STAGE)!.minLv}）まで育てると、特別な卵が1回だけ届きます（生まれるまで{C.EGG_DAYS_SPECIAL}日）。その子も完全体まで育てると、もう1つ…？最終形態まで育てる必要はありません。
         </p>
       </HelpCard>
 
@@ -576,11 +576,21 @@ function DemoSettings({ goHome, restart }: { goHome: () => void; restart: () => 
           }
           onClick={() => {
             if (getState().starEgg) return;
-            demoStarEgg();
+            demoSpecialEgg('star');
             goHome();
           }}
         >
           夜空の卵（6体目）を届ける
+        </ListRow>
+        <ListRow
+          sub={state.sunEgg ? 'もう届いています（仲間かモンスター変更で会えます）' : '本当はホシマジョを完全体まで育てると届く特別な卵。今の子は仲間に入ります'}
+          onClick={() => {
+            if (getState().sunEgg) return;
+            demoSpecialEgg('sun');
+            goHome();
+          }}
+        >
+          太陽の卵（7体目）を届ける
         </ListRow>
         <ListRow sub="卵が届く説明（初めて①〜③）" onClick={restart}>
           初めての説明をもう一度見る
@@ -589,6 +599,12 @@ function DemoSettings({ goHome, restart }: { goHome: () => void; restart: () => 
     </>
   );
 }
+
+/** 図鑑での、とくべつな子の枠の色（夜空 = 紫、太陽 = オレンジ） */
+const SPECIAL_LOOK = {
+  star: { frame: 'linear-gradient(135deg, #ffe27a, #a86ce0 45%, #5b3fb8)', bg: 'linear-gradient(160deg, #1d1645, #3a2672)', ring: 'ring-[#a86ce0]', badge: 'bg-[#a86ce0]' },
+  sun: { frame: 'linear-gradient(135deg, #ffe27a, #f08a00 45%, #b85400)', bg: 'linear-gradient(160deg, #4a1f10, #8a3f08)', ring: 'ring-[#f08a00]', badge: 'bg-[#b85400]' },
+};
 
 /**
  * 図鑑（ver3 / ver4）: 5キャラの 卵〜最終形態と、ひみつの超最終形態（Lv50）。
@@ -600,7 +616,7 @@ function Zukan() {
   const state = useGame();
   const zukan = state.zukan ?? {};
   const [open, setOpen] = useState<{ kind: CharaKind; stage: Stage } | null>(null);
-  // 12/12: とくべつな子（ホシマジョ）は、とどくまで 数に入れない（いることも ひみつ）
+  // 12/12: とくべつな子（ホシマジョ・ヒナタドリ）は、とどくまで 数に入れない（いることも ひみつ）
   const specialKnown = (k: CharaKind) => !k.special || !!zukan[Rules.zukanKey(k.id, 'egg')];
   const kinds = CONFIG.CHARA_KINDS.filter(specialKnown);
   const total = kinds.length * CONFIG.STAGES.filter((st) => !st.secret).length;
@@ -614,20 +630,25 @@ function Zukan() {
         const known = !!zukan[Rules.zukanKey(k.id, 'egg')];
         if (k.special && !known) {
           // とくべつな子: とどくまでは 絵も名前も出さず、ヒントだけ
+          const look = SPECIAL_LOOK[k.special];
           return (
             <div
               key={k.id}
               className="rounded-[24px] p-[2px]"
-              style={{ background: 'linear-gradient(135deg, #ffe27a, #a86ce0 45%, #5b3fb8)' }}
+              style={{ background: look.frame }}
             >
-              <div className="flex items-center gap-3 rounded-[22px] px-4 py-4 text-white" style={{ background: 'linear-gradient(160deg, #1d1645, #3a2672)' }}>
+              <div className="flex items-center gap-3 rounded-[22px] px-4 py-4 text-white" style={{ background: look.bg }}>
                 <span className="grid size-[64px] shrink-0 place-items-center rounded-full bg-white/10 text-[28px] font-black text-[#ffe27a]" aria-hidden="true">
                   ？
                 </span>
                 <div>
                   <p className="font-black">？？？　特別な子</p>
                   <p className="mt-1 text-[length:calc(12px*var(--fs))] leading-relaxed text-white/80">
-                    {Rules.rouletteKinds().length}体みんなを完全体まで育てると…？（今 {Rules.rouletteKinds().filter((x) => zukan[Rules.zukanKey(x.id, CONFIG.GRADUATE_STAGE)]).length} / {Rules.rouletteKinds().length}体）
+                    {k.special === 'star'
+                      ? `${Rules.rouletteKinds().length}体みんなを完全体まで育てると…？（今 ${Rules.rouletteKinds().filter((x) => zukan[Rules.zukanKey(x.id, CONFIG.GRADUATE_STAGE)]).length} / ${Rules.rouletteKinds().length}体）`
+                      : state.starEgg
+                        ? `${Rules.specialKind('star').name}を完全体まで育てると、夜が明けて…？`
+                        : 'もう1体の特別な子に会えたら、ヒントが出るよ'}
                   </p>
                 </div>
               </div>
@@ -637,13 +658,13 @@ function Zukan() {
         return (
           <Card
             key={k.id}
-            className={`!p-3.5 ${k.special ? 'ring-2 ring-[#a86ce0] ring-offset-2 ring-offset-bg' : ''}`}
+            className={`!p-3.5 ${k.special ? `ring-2 ${SPECIAL_LOOK[k.special].ring} ring-offset-2 ring-offset-bg` : ''}`}
           >
             <p className="mb-2 flex items-center gap-2 font-black">
               <span className="size-3 rounded-full" style={{ background: known ? k.color : '#c9ceda' }} />
               {known ? k.name : '？？？'}
               {known && <span className="text-xs font-bold text-mute">（{k.egg}）</span>}
-              {known && k.special && <span className="ml-auto rounded-full bg-[#a86ce0] px-2 py-0.5 text-[11px] font-black text-white">特別</span>}
+              {known && k.special && <span className={`ml-auto rounded-full px-2 py-0.5 text-[11px] font-black text-white ${SPECIAL_LOOK[k.special].badge}`}>特別</span>}
             </p>
             <ul className="grid grid-cols-3 gap-2">
               {CONFIG.STAGES.map((st) => {

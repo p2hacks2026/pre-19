@@ -88,6 +88,8 @@ export interface GameState {
   zukan: Record<string, ZukanEntry>;
   /** 12/12: とくべつな子（ホシマジョ）の「夜空の卵」を もうもらったか（1回だけ とどく） */
   starEgg: boolean;
+  /** 12/12: とくべつな子（ヒナタドリ）の「太陽の卵」を もうもらったか（1回だけ とどく） */
+  sunEgg: boolean;
   settings: {
     sound: boolean;
     vibrate?: boolean; // 震える（Android だけ。iPhone の Safari は対応していない）
@@ -138,6 +140,6 @@ export type GameEvent =
   | { type: 'graduate'; name: string }
   | { type: 'returned'; name: string; date: DateStr }
   | { type: 'switch' }
-  | { type: 'starEgg' }
+  | { type: 'starEgg' } // とくべつな卵（夜空の卵・太陽の卵）がとどいた
   | { type: 'newDay' } // 次の日になった（ver5: 音を鳴らす）
   | { type: 'talk' };

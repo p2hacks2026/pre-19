@@ -12,6 +12,8 @@ public/images/chara/<種類>/<段階>-<表情>.png     … うまれたあと
 - 種類: `mochidora`（モチドラ）/ `cookie`（クッキー）/ `mokumoku`（モクモク）/ `mochikko`（もちっこ）/ `tsunokko`（ツノッコ）
   - `hoshimajo`（ホシマジョ・6体目・12/12）はチームの手描きの絵。表情差分・卵のひび・Lv50 は、その目と口をプログラムで描きかえて作った。
     ルーレットには出ず、5種類ぜんぶを完全体まで育てると「夜空の卵」でとどく（`config.ts` の `special`）
+  - `hinatadori`（ヒナタドリ・7体目・12/12）は Figma「キャラデザ 炎キャラ（進化・案）」の絵がもと。太陽の輪・表情差分・卵の太陽マークとひび・Lv50 はプログラムで描き足した。
+    ホシマジョを完全体まで育てると「太陽の卵」でとどく
   - 増やすときは `src/game/config.ts` の `CHARA_KINDS` にも足す
 - 段階: `baby`（幼体）/ `adult`（成体）/ `complete`（完全体・3段階目）/ `final`（最終形態・4段階目）/ `ultimate`（超最終形態・Lv50・ひみつ）
 - 表情: `normal`（ふつう）/ `happy`（うれしい）/ `surprised`（びっくり）/ `sad`（がっかり）

@@ -5,7 +5,7 @@
 // 卵の模様の色が、生まれる種類のヒント（赤=モチドラ、黄=クッキー …）。
 // 点滅はしない。横に流れて止まるだけ（発表の禁止表現に合わせる）。
 // 12/12: とくべつな子（ホシマジョ）はルーレットに出ない。roulette.play('hoshimajo') のときは
-//        かわりに「夜空の卵」の演出（StarEggScene）を出す。
+//        かわりに「夜空の卵」の演出（StarEggScene）、ヒナタドリは「太陽の卵」の演出（SunEggScene）を出す。
 //
 // 使い方:
 //   <EggReel kind="mochidora" onLanded={...} />   … 画面の中に置く（はじめて①）
@@ -114,7 +114,8 @@ export function RouletteOverlay() {
 
   return (
     <AnimatePresence>
-      {req && kind?.special && <StarEggScene key="star" kindId={kind.id} onDone={done} />}
+      {req && kind?.special === 'sun' && <SunEggScene key="sun" kindId={kind.id} onDone={done} />}
+      {req && kind?.special === 'star' && <StarEggScene key="star" kindId={kind.id} onDone={done} />}
       {req && kind && !kind.special && (
         <motion.div
           className="fixed inset-0 z-50 grid place-items-center bg-[#1f2945]/30 px-6"
@@ -246,6 +247,106 @@ function StarEggScene({ kindId, onDone }: { kindId: string; onDone: () => void }
             <motion.div key="b" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }}>
               <p className="text-xl font-black">夜空の卵が届いた！</p>
               <p className="mt-2 text-sm text-white/80">5体みんなを育てたあなたにだけ届く、特別な卵</p>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </motion.div>
+  );
+}
+
+// ---------- 太陽の卵（12/12: ホシマジョと対になる とくべつな子） ----------
+
+/**
+ * ホシマジョを 完全体まで育てたときだけ出る 演出（夜空の卵の つづきで、夜が明ける）。
+ * 1. 夜空から はじまって、3秒かけて ゆっくり 朝の色になる（急に明るくしない）
+ * 2. 地平線から 太陽が ゆっくり のぼってくる
+ * 3. のぼりきったところで、太陽の中に 卵が ふわっと あらわれる（点滅しない・光の線も回さない）
+ */
+function SunEggScene({ kindId, onDone }: { kindId: string; onDone: () => void }) {
+  const [phase, setPhase] = useState<'rise' | 'landed'>('rise');
+  const reduce = prefersReducedMotion();
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      await wait(reduce ? 300 : 1300 + 3000);
+      if (cancelled) return;
+      setPhase('landed');
+      playSound('eggGet');
+      await wait(3200);
+      if (!cancelled) onDone();
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // 1回だけ
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const slow = { delay: reduce ? 0 : 1.2, duration: reduce ? 0 : 3, ease: 'easeInOut' as const };
+  return (
+    <motion.div
+      className="fixed inset-0 z-50 overflow-hidden"
+      style={{ background: 'linear-gradient(180deg, #120e33 0%, #2a1c5c 60%, #4a2c7a 100%)' }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 1.2, ease: 'easeInOut' }}
+      role="dialog"
+      aria-label="朝日と一緒に卵が届いた"
+    >
+      {SKY_STARS.map(([x, y, r], i) => (
+        <span key={i} className="absolute rounded-full bg-[#fff6c8] opacity-85" style={{ left: `${x}%`, top: `${y}%`, width: r * 2, height: r * 2 }} />
+      ))}
+      {/* 朝の空（夜空の上に、ゆっくり重なる） */}
+      <motion.div
+        className="absolute inset-0"
+        style={{ background: 'linear-gradient(180deg, #7a6bb8 0%, #f0a58a 32%, #ffcf87 58%, #ffe9bd 100%)' }}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={slow}
+      />
+
+      {/* のぼってくる太陽と、太陽の卵 */}
+      <motion.div className="absolute inset-x-0 top-[38%] grid place-items-center" initial={{ y: reduce ? 0 : '75vh' }} animate={{ y: 0 }} transition={{ ...slow, ease: 'easeOut' }}>
+        <div className="relative grid size-[280px] -translate-y-1/2 place-items-center">
+          <svg viewBox="-140 -140 280 280" className="absolute inset-0 size-full overflow-visible" aria-hidden="true">
+            {Array.from({ length: 16 }, (_, i) => (
+              <path key={i} d="M0 -112 C15 -124 13 -140 3 -156 C-13 -142 -15 -126 0 -112 Z" transform={`rotate(${i * 22.5})`} fill={i % 2 ? '#ffb02e' : '#ff8a3c'} />
+            ))}
+            <circle r="102" fill="#ffe680" />
+            <circle r="102" fill="none" stroke="#ffc53d" strokeWidth="6" />
+          </svg>
+          <motion.img
+            src={charaSrc(kindId, 'egg', 'normal', 0)}
+            alt="太陽の卵"
+            draggable={false}
+            className="relative size-full object-contain"
+            initial={{ opacity: 0, scale: 0.4, y: 10 }}
+            animate={phase === 'landed' ? { opacity: 1, scale: 1, y: [10, -12, 0] } : { opacity: 0, scale: 0.4, y: 10 }}
+            transition={{ duration: 0.9, ease: 'easeOut' }}
+          />
+        </div>
+      </motion.div>
+
+      <div className="absolute inset-x-0 top-[64%] px-8 text-center">
+        <AnimatePresence mode="wait">
+          {phase === 'rise' ? (
+            <motion.p
+              key="a"
+              className="mx-auto w-fit rounded-full bg-[#1d1645]/75 px-5 py-2 text-lg font-black text-white"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ delay: 0.8, duration: 0.8 }}
+            >
+              夜が明けていく…
+            </motion.p>
+          ) : (
+            <motion.div key="b" className="text-[#5a2a00]" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }}>
+              <p className="text-xl font-black">太陽の卵が届いた！</p>
+              <p className="mt-2 text-sm font-bold">夜空の子を育てたあなたにだけ届く、特別な卵</p>
             </motion.div>
           )}
         </AnimatePresence>

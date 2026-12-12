@@ -379,7 +379,7 @@ describe('とくべつな子・夜空の卵（12/12）', () => {
   }
 
   it('ルーレット（ふつうの卵）には ぜったいに出ない', () => {
-    for (let i = 0; i < 50; i++) expect(R.newEgg(DAY0, () => i / 50).kind).not.toBe(special);
+    for (let i = 0; i < 50; i++) expect(others).toContain(R.newEgg(DAY0, () => i / 50).kind);
   });
 
   it('5種類ぜんぶを完全体まで育てた次の卵だけ、夜空の卵がとどく。2回目はない', () => {
@@ -404,15 +404,15 @@ describe('とくべつな子・夜空の卵（12/12）', () => {
     s.party = others.map((kind) => ({ ...s.chara, kind, lv: 50, maxLv: 50, graduated: true }));
     R.syncZukan(s, DAY0);
     const before = s.chara;
-    expect(R.deliverStarEgg(s)).toEqual([{ type: 'starEgg' }]);
+    expect(R.deliverSpecialEgg(s)).toEqual([{ type: 'starEgg' }]);
     expect(s.chara).toMatchObject({ kind: special, hatched: false });
     expect(s.party).toContain(before);
-    expect(R.deliverStarEgg(s)).toEqual([]);
+    expect(R.deliverSpecialEgg(s)).toEqual([]);
   });
 
   it('夜空の卵だけは、孵化まで7日かかる（ver7）', () => {
     const s = fresh();
-    s.chara = R.starEgg(DAY0);
+    s.chara = R.takeSpecialEgg(s, 'star', DAY0);
     expect([0, 1, 2, 3, 4, 5, 6].map((d) => R.eggCracks(special, d))).toEqual([0, 0, 0, 1, 1, 2, 2]);
     expect([0, 1, 2].map((d) => R.eggCracks(others[0], d))).toEqual([0, 1, 2]);
     R.addRoutine(s, { name: '散歩', days: [0, 1, 2, 3, 4, 5, 6], tag: '運動' });
@@ -428,5 +428,31 @@ describe('とくべつな子・夜空の卵（12/12）', () => {
     expect(R.starEggReady(s)).toBe(false);
     s.zukan[R.zukanKey(others.at(-1)!, 'complete')] = { date: DAY0, personality: 'げんき', name: '' };
     expect(R.starEggReady(s)).toBe(true);
+  });
+
+  it('ホシマジョを完全体まで育てた次の卵だけ、太陽の卵がとどく。2回目はない。孵化は7日', () => {
+    const sun = R.specialKind('sun').id;
+    const s = fresh();
+    s.starEgg = true;
+    nearComplete(s, special);
+    expect(R.sunEggReady(s)).toBe(false);
+    R.feed(s, 30);
+    expect(s.chara).toMatchObject({ kind: sun, hatched: false });
+    expect(s.sunEgg).toBe(true);
+    expect(R.eggDaysOf(sun)).toBe(CONFIG.EGG_DAYS_SPECIAL);
+    nearComplete(s, others[0]);
+    R.feed(s, 30);
+    expect(others).toContain(s.chara.kind);
+  });
+
+  it('太陽の卵が入る前にホシマジョを育て終わっていたデータでも、太陽の卵が届く', () => {
+    const s = hatch(fresh(), 5);
+    s.starEgg = true;
+    s.zukan[R.zukanKey(special, 'complete')] = { date: DAY0, personality: 'げんき', name: '' };
+    const before = s.chara;
+    expect(R.deliverSpecialEgg(s)).toEqual([{ type: 'starEgg' }]);
+    expect(s.chara.kind).toBe(R.specialKind('sun').id);
+    expect(s.party).toContain(before);
+    expect(R.deliverSpecialEgg(s)).toEqual([]);
   });
 });
