@@ -16,11 +16,11 @@ export interface Accent {
 
 // 白い文字がちゃんと読める濃さにしてある
 export const ACCENTS: Accent[] = [
-  { id: 'blue', name: 'あお', strong: '#0a5ed9', text: '#2f5bd8' },
+  { id: 'blue', name: '青', strong: '#0a5ed9', text: '#2f5bd8' },
   { id: 'pink', name: 'ピンク', strong: '#c23a50', text: '#b8344a' },
   { id: 'orange', name: 'オレンジ', strong: '#b85400', text: '#a84d00' },
-  { id: 'green', name: 'みどり', strong: '#1e7f45', text: '#1a7340' },
-  { id: 'purple', name: 'むらさき', strong: '#6845d0', text: '#5f3fc4' },
+  { id: 'green', name: '緑', strong: '#1e7f45', text: '#1a7340' },
+  { id: 'purple', name: '紫', strong: '#6845d0', text: '#5f3fc4' },
 ];
 
 // 「キャラに合わせる」のときの、キャラの種類ごとの色

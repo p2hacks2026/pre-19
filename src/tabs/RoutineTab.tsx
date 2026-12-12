@@ -323,7 +323,7 @@ function RoutineForm({ routine, wd, doneToday, onDone }: { routine: Routine | nu
       <Field label="タグ（テンプレ）">
         <TagPicker value={tag} onChange={setTag} />
       </Field>
-      <Field label="くりかえし">
+      <Field label="繰り返し">
         <Segmented
           id="routine-repeat"
           value={repeat}
@@ -336,7 +336,7 @@ function RoutineForm({ routine, wd, doneToday, onDone }: { routine: Routine | nu
         />
         {repeat !== 'daily' && (
           <>
-            <p className="text-xs text-sub">{repeat === 'weekly' ? '何曜日にやる？' : 'やる曜日を ぜんぶ えらんでね'}</p>
+            <p className="text-xs text-sub">{repeat === 'weekly' ? '何曜日にやる？' : 'やる曜日を全部選んでね'}</p>
             <div className="flex justify-between gap-1" role={repeat === 'weekly' ? 'radiogroup' : 'group'}>
               {WEEK.map((d) => (
                 <button
@@ -368,7 +368,7 @@ function RoutineForm({ routine, wd, doneToday, onDone }: { routine: Routine | nu
           </>
         )}
         <p className="rounded-xl bg-blue-light px-3 py-2 text-sm font-bold text-blue-strong" aria-live="polite">
-          {days.length ? `${repeatLabel(days)} くりかえす` : '曜日をえらんでね'}
+          {days.length ? `${repeatLabel(days)} 繰り返す` : '曜日を選んでね'}
         </p>
       </Field>
       <TimeField value={time} onChange={setTime} />
@@ -385,7 +385,7 @@ function RoutineForm({ routine, wd, doneToday, onDone }: { routine: Routine | nu
           className="flex w-full items-center justify-center gap-1.5 rounded-full border border-line py-2.5 text-sm font-bold text-ink2"
         >
           <Icon name="back" className="size-4" />
-          今日の完了をとりけす（もらったBPも返す）
+          今日の完了を取り消す（もらったBPも返す）
         </button>
       )}
       {routine && (

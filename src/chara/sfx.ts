@@ -24,12 +24,17 @@ const SOUND_FILES: Partial<Record<SoundName, string>> = {
   sad: 'jingles_PIZZI09.mp3', // できなかった・好感度が下がった（悲しすぎない、2音だけ下がる）
   party: 'jingles_STEEL10.mp3', // 全部達成: 上がっていく明るいメロディ
   levelup: 'jingles_SAX10.mp3', // Lvアップ（ver3 で変えた）: サックスで 低い音から高い音へ 5音かけ上がる
-  evolve: 'jingles_STEEL02.mp3', // 進化（成体になる）: 高くまで駆け上がる
-  evolve2: 'jingles_SAX02.mp3', // 完全体になる（ver3）: サックスで2オクターブ近く かけ上がる
-  evolve3: 'jingles_STEEL07.mp3', // 最終形態になる（ver3）: 長めの はなやかなメロディ
-  hatch: 'jingles_PIZZI02.mp3', // 孵化: 音階を上がっていく
+  // ver5: チームが用意した音（Notion「デバッグ・改善点ver5」に添付）。進化するほど長く豪華になる
+  hatch: 'hatch.mp3', // 卵から生まれた
+  evolve1: 'evolve-baby.mp3', // 幼体になった（生まれた音のすぐあと）
+  evolve: 'evolve-adult.mp3', // 成体になった
+  evolve2: 'evolve-complete.mp3', // 完全体になった
+  evolve3: 'evolve-final.mp3', // 最終形態になった
+  eggGet: 'egg-get.mp3', // 新しい卵が届いた（ルーレットが止まった・夜空の卵）
+  newDay: 'new-day.mp3', // 次の日になった
+  runaway: 'runaway.mp3', // 愛想をつかして逃げられた
   streak: 'confirmation_004.mp3', // 「〇日連続！」: キラキラ
-  vanish: 'jingles_PIZZI11.mp3', // いなくなる: 下がっていく
+  vanish: 'jingles_PIZZI11.mp3', // 卵が割れた・卒業して見えなくなる: 下がっていく
   // ver4: チームが えらんだ音（Notion「デバック・改善点ver4」に添付。Pixabay の無料素材）
   taskDone: 'task-done.mp3', // タスク・ルーティン完了（soundshelfstudio「UI chime notification sound」）
   taskFail: 'task-failed.mp3', // できなかった（lucadialessandro「alert sound」）
@@ -50,6 +55,10 @@ const SYNTH = {
   hatch: [[392, 0.06], [523, 0.06], [784, 0.06], [1046, 0.06], [1318, 0.28]],
   vanish: [[523, 0.12], [440, 0.12], [349, 0.12], [262, 0.4]],
   boop: [[330, 0.08]],
+  evolve1: [[523, 0.08], [784, 0.08], [1046, 0.25]],
+  eggGet: [[784, 0.08], [1175, 0.2]],
+  newDay: [[659, 0.1], [880, 0.1], [1318, 0.25]],
+  runaway: [[880, 0.1], [660, 0.1], [440, 0.25]],
   evolve2: [[392, 0.08], [523, 0.08], [659, 0.08], [784, 0.08], [1046, 0.3]],
   evolve3: [[523, 0.09], [659, 0.09], [784, 0.09], [1046, 0.09], [784, 0.09], [1046, 0.09], [1318, 0.09], [1568, 0.4]],
   evolve4: [[523, 0.1], [659, 0.1], [784, 0.1], [1046, 0.1], [1318, 0.1], [1568, 0.1], [2093, 0.5]],

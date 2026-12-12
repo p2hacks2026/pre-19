@@ -383,6 +383,17 @@ describe('とくべつな子・夜空の卵（12/12）', () => {
     expect(s.chara.kind).not.toBe(special);
   });
 
+  it('5種類とも完全体まで育て終わっていたら、次の卵を待たずに届く。育てていた子は仲間に残る（ver5）', () => {
+    const s = hatch(fresh(), 50);
+    s.party = others.map((kind) => ({ ...s.chara, kind, lv: 50, maxLv: 50, graduated: true }));
+    R.syncZukan(s, DAY0);
+    const before = s.chara;
+    expect(R.deliverStarEgg(s)).toEqual([{ type: 'starEgg' }]);
+    expect(s.chara).toMatchObject({ kind: special, hatched: false });
+    expect(s.party).toContain(before);
+    expect(R.deliverStarEgg(s)).toEqual([]);
+  });
+
   it('4種類だけでは とどかない', () => {
     const s = fresh();
     for (const kind of others.slice(0, -1)) s.zukan[R.zukanKey(kind, 'complete')] = { date: DAY0, personality: 'げんき', name: '' };

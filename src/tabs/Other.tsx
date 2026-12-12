@@ -116,7 +116,7 @@ function Profile({ openHistory, openSettings, goHome }: { openHistory: () => voi
         <div className="flex items-center justify-between">
           <h2 className="text-[length:calc(15px*var(--fs))] font-black">歴代の達成タスク</h2>
           <button type="button" onClick={openHistory} className="text-xs font-bold text-blue">
-            すべて見る ›
+            全て見る ›
           </button>
         </div>
         {/* ver4: 自動の「アプリをひらく」は数えない（下のグラフの合計と そろえる）。ログインは 日数で別に出す */}
@@ -154,9 +154,9 @@ function Profile({ openHistory, openSettings, goHome }: { openHistory: () => voi
         <dl className="text-[length:calc(13px*var(--fs))]">
           <Info label="種類" value={chara.hatched ? kind.name : '？？？（まだ卵）'} />
           <Info label="姿" value={Rules.stageOf(chara).name} />
-          <Info label={chara.hatched ? '誕生日' : '卵がとどいた日'} value={formatDate(chara.born)} />
-          <Info label="いっしょにいる日数" value={`${daysBetween(chara.born, today) + 1}日`} />
-          <Info label="性格" value={chara.hatched ? `${chara.personality}（${persona(chara).about}）` : '？？？（うまれてからのお楽しみ）'} />
+          <Info label={chara.hatched ? '誕生日' : '卵が届いた日'} value={formatDate(chara.born)} />
+          <Info label="一緒にいる日数" value={`${daysBetween(chara.born, today) + 1}日`} />
+          <Info label="性格" value={chara.hatched ? `${persona(chara).label}（${persona(chara).about}）` : '？？？（生まれてからのお楽しみ）'} />
           {chara.hatched && (
             <div className="flex justify-between gap-3 py-1.5">
               <dt className="text-sub">好感度</dt>
@@ -210,16 +210,16 @@ function Party({ goHome }: { goHome: () => void }) {
   const state = useGame();
   return (
     <Card className="mt-3">
-      <h2 className="text-[length:calc(15px*var(--fs))] font-black">なかま・モンスター変更</h2>
+      <h2 className="text-[length:calc(15px*var(--fs))] font-black">仲間・モンスター変更</h2>
       {state.party.length === 0 ? (
         <p className="mt-1 text-xs text-sub">
-          完全体まで育てると、なかまに入って 新しい卵がもらえるよ。
+          完全体まで育てると、仲間に入って新しい卵がもらえるよ。
           <br />
-          なかまの子には、ここでいつでも こうたいできる。
+          仲間の子には、ここでいつでも交代できる。
         </p>
       ) : (
         <>
-          <p className="mt-0.5 mb-2 text-xs text-sub">押すと、いま育てている子と こうたいするよ（育てとちゅうの子も そのまま残る）</p>
+          <p className="mt-0.5 mb-2 text-xs text-sub">押すと、今育てている子と交代するよ（育て途中の子もそのまま残る）</p>
           <ul className="space-y-2">
             {state.party.map((c, i) => (
               <li key={i}>
@@ -235,10 +235,10 @@ function Party({ goHome }: { goHome: () => void }) {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-bold">{Rules.charaName(c)}</span>
                     <span className="block text-xs text-sub">
-                      {c.hatched ? `${Rules.stageOf(c).name}・Lv.${c.lv}・${c.personality}` : `卵（${c.eggDays}/${CONFIG.EGG_DAYS}日）`}
+                      {c.hatched ? `${Rules.stageOf(c).name}・Lv.${c.lv}・${persona(c).label}` : `卵（${c.eggDays}/${CONFIG.EGG_DAYS}日）`}
                     </span>
                   </span>
-                  <span className="shrink-0 rounded-full bg-blue-strong px-3 py-1 text-xs font-bold text-white">こうたい</span>
+                  <span className="shrink-0 rounded-full bg-blue-strong px-3 py-1 text-xs font-bold text-white">交代</span>
                 </button>
               </li>
             ))}
@@ -248,7 +248,7 @@ function Party({ goHome }: { goHome: () => void }) {
       {state.away.length > 0 && (
         // ver3: 家出中の子（ぜんぶ終わらせた日が たまると 改心して帰ってくる）
         <div className="mt-3 rounded-2xl border border-dashed border-line px-3 py-2">
-          <p className="text-xs font-bold text-sub">家出中の子（改心したら 帰ってくるかも…？）</p>
+          <p className="text-xs font-bold text-sub">家出中の子（頑張っていたら、戻ってきてくれるかも…？）</p>
           <ul className="mt-1.5 space-y-1.5">
             {state.away.map((a, i) => (
               <li key={i} className="flex items-center gap-3 text-sm">
@@ -258,7 +258,7 @@ function Party({ goHome }: { goHome: () => void }) {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-bold">{Rules.charaName(a.chara)}</span>
                   <span className="block text-xs text-sub">
-                    ぜんぶ終わらせた日 {a.cleared} / {CONFIG.RETURN_AFTER_CLEAR_DAYS}日
+                    全部終わらせた日 {a.cleared} / {CONFIG.RETURN_AFTER_CLEAR_DAYS}日
                   </span>
                 </span>
               </li>
@@ -283,10 +283,10 @@ function Info({ label, value }: { label: string; value: string }) {
 
 function History({ back }: { back: () => void }) {
   const state = useGame();
-  const [tag, setTag] = useState('すべて');
+  const [tag, setTag] = useState('全て');
   const log = doneLog(state);
   const byTag = countByTag(log);
-  const list = log.filter((x) => tag === 'すべて' || x.tag === tag);
+  const list = log.filter((x) => tag === '全て' || x.tag === tag);
 
   const months = new Map<string, typeof list>();
   for (const x of list) {
@@ -302,9 +302,9 @@ function History({ back }: { back: () => void }) {
         これまでに <span className="tabular text-2xl font-black text-ink">{log.length}</span> 件
       </p>
       <div className="no-scrollbar -mx-5 mb-4 flex gap-1.5 overflow-x-auto px-5 pb-1">
-        {[['すべて', log.length] as const, ...byTag].map(([t, n]) => {
+        {[['全て', log.length] as const, ...byTag].map(([t, n]) => {
           const on = tag === t;
-          const c = t === 'すべて' ? { bg: '#e8f2ff', fg: '#2f5bd8' } : tagStyle(t);
+          const c = t === '全て' ? { bg: '#e8f2ff', fg: '#2f5bd8' } : tagStyle(t);
           return (
             <button
               key={t}
@@ -356,9 +356,9 @@ type Section = 'profile' | 'chara' | 'zukan' | 'look' | 'sound' | 'data' | 'help
 const SECTIONS: { id: Section; label: string; sub: string; icon: IconName }[] = [
   { id: 'profile', label: 'プロフィール', sub: 'あなたの名前・キャラの名前', icon: 'pencil' },
   { id: 'chara', label: 'キャラ', sub: '性格と驚き方', icon: 'star' },
-  { id: 'zukan', label: '図鑑', sub: '5キャラの すべての姿', icon: 'egg' },
+  { id: 'zukan', label: '図鑑', sub: '5キャラの全ての姿', icon: 'egg' },
   { id: 'look', label: '見た目', sub: 'ライト・ダーク、色、文字の大きさ', icon: 'gear' },
-  { id: 'sound', label: '音とバイブ', sub: '効果音・スマホのふるえ', icon: 'clock' },
+  { id: 'sound', label: '音とバイブ', sub: '効果音・スマホの震え', icon: 'clock' },
   { id: 'data', label: 'データ', sub: '書き出し・読み込み・全部消す', icon: 'copy' },
   { id: 'help', label: 'ルールとヘルプ', sub: 'BPのもらい方・好感度の増え方と減り方', icon: 'list' },
   { id: 'demo', label: '発表・デモ用', sub: '次の日へ進める・BPを増やす・次の姿の手前まで・夜空の卵', icon: 'next' },
@@ -429,7 +429,7 @@ function ProfileSettings() {
       <NameField
         label="キャラの名前"
         value={charaName}
-        placeholder={chara.hatched ? Rules.kindOf(chara).name : 'うまれたらつけられます'}
+        placeholder={chara.hatched ? Rules.kindOf(chara).name : '生まれたらつけられます'}
         onChange={setCharaName}
         saved={chara.name}
         disabled={!chara.hatched}
@@ -451,7 +451,7 @@ function SoundSettings() {
         効果音
       </ListRow>
       <ListRow
-        sub={canVibrate ? '完了・Lvアップ・進化のときに ふるえる' : 'この端末では使えません（Android の Chrome だけ対応。iPhone は対応していない）'}
+        sub={canVibrate ? '完了・Lvアップ・進化のときに震える' : 'この端末では使えません（Android の Chrome だけ対応。iPhone は対応していない）'}
         right={<Toggle label="バイブ" checked={state.settings.vibrate !== false} onChange={(v) => act((s) => void (s.settings.vibrate = v))} />}
       >
         バイブ
@@ -472,53 +472,56 @@ function HelpPage() {
       <HelpCard title="！（BP）のもらい方">
         <HelpRow label="タスク・ルーティン 1つ完了" value={`+${C.BP_PER_ITEM} BP`} />
         <HelpRow label={`ログイン（${C.LOGIN_NAME}）`} value={`+${C.BP_PER_ITEM} BP`} />
-        <HelpRow label="その日のやることを ぜんぶ完了" value={`ボーナス +${C.ALL_DONE_BONUS} BP`} />
-        <HelpRow label="期限切れのタスクを あとで完了" value="BPなし（好感度だけ）" />
+        <HelpRow label="その日のやることを全部完了" value={`ボーナス +${C.ALL_DONE_BONUS} BP`} />
+        <HelpRow label="期限切れのタスクを後で完了" value="BPなし（好感度だけ）" />
         <p className="mt-2 text-xs text-sub">
-          卵の間は BPがもらえません（卵をあたためるのに使う）。ログインは毎日かならず付くタスクで、アプリを開くと自動で完了します。
-          完了をとりけすと、もらったBPも返します。
+          卵の間はBPがもらえません（卵を温めるのに使う）。ログインは毎日必ず付くタスクで、アプリを開くと自動で完了します。
+          完了を取り消すと、もらったBPも返します。
         </p>
       </HelpCard>
 
       <HelpCard title="成長（BPをあげてLvを上げる）">
         <p>
-          「成長」でBPをあげると Lv が上がります。次のLvに必要なBPは <b>{C.EXP_BASE} ＋ {C.EXP_STEP} × いまのLv</b>（Lvが高いほど多い）。
+          「成長」でBPをあげると Lv が上がります。次のLvに必要なBPは <b>{C.EXP_BASE} ＋ {C.EXP_STEP} × 今のLv</b>（Lvが高いほど多い）。
         </p>
         <p className="mt-1 text-xs text-sub">
           例: Lv.1→2 は {Rules.expToNext(1)}、Lv.10→11 は {Rules.expToNext(10)}、Lv.20→21 は {Rules.expToNext(20)}
         </p>
         <p className="mt-1 text-xs text-sub">
-          めやす: 1日10個（{C.BP_PER_ITEM * 10 + C.ALL_DONE_BONUS} BP）終わらせると、うまれてから 約3日で成体、約2週間で卒業（完全体）、約1か月で最終形態。
+          目安: 1日10個（{C.BP_PER_ITEM * 10 + C.ALL_DONE_BONUS} BP）終わらせると、生まれてから約3日で成体、約2週間で卒業（完全体）、約1か月で最終形態。
         </p>
-        <p className="mt-2">姿: 卵（{C.EGG_DAYS}日 ぜんぶ終わらせると うまれる）→ {stages}</p>
+        <p className="mt-2">姿: 卵（{C.EGG_DAYS}日間、全部終わらせると生まれる）→ {stages}</p>
         <p className="mt-1 text-xs text-sub">
-          完全体まで育てると「なかま」に入り、新しい卵がもらえます。なかまの子は いつでも交代でき、育てつづけると最終形態になります。Lvは下がりません。
-          最終形態のさらに先にも、ひみつの姿が あるみたい…？（設定の「図鑑」で「？？？」になっています）
+          完全体まで育てると「仲間」に入り、新しい卵がもらえます。仲間の子はいつでも交代でき、育て続けると最終形態になります。Lvは下がりません。
+          最終形態のさらに先にも、秘密の姿があるみたい…？（設定の「図鑑」で「？？？」になっています）
+          </p>
+          <p className="mt-2">
+            {Rules.rouletteKinds().length}体みんなを<b>完全体</b>（Lv.{C.STAGES.find((x) => x.id === C.GRADUATE_STAGE)!.minLv}）まで育てると、特別な卵が1回だけ届きます。最終形態まで育てる必要はありません。
         </p>
       </HelpCard>
 
       <HelpCard title="好感度（♥）">
-        <HelpRow label="その日のやることを ぜんぶ完了" value={`♥ +${C.AFFECTION_UP}`} />
-        <HelpRow label="期限切れのタスクを あとで完了" value={`♥ +${C.AFFECTION_LATE}`} />
+        <HelpRow label="その日のやることを全部完了" value={`♥ +${C.AFFECTION_UP}`} />
+        <HelpRow label="期限切れのタスクを後で完了" value={`♥ +${C.AFFECTION_LATE}`} />
         <HelpRow label="やり残した日（次の日に判定）" value={`♥ −${C.AFFECTION_DOWN_MAX} × 残した割合`} />
         <p className="mt-1 text-xs text-sub">
           例: 4つのうち1つ残す → −{Math.round(C.AFFECTION_DOWN_MAX / 4)}、半分残す → −{C.AFFECTION_DOWN_MAX / 2}、1つもやらない → −{C.AFFECTION_DOWN_MAX}
         </p>
         <p className="mt-2">
-          好感度が <b>0</b> になるか、1つもやらない日（アプリを開かない日）が <b>{C.LEAVE_AFTER_ZERO_DAYS}日つづく</b> と、キャラは いなくなってしまいます（新しい卵から）。
+          好感度が <b>0</b> になるか、1つもやらない日（アプリを開かない日）が <b>{C.LEAVE_AFTER_ZERO_DAYS}日続く</b> と、キャラはいなくなってしまいます（新しい卵から）。
         </p>
         <p className="mt-1">
-          でも、いなくなった子は 家出しているだけ。その日のやることを ぜんぶ終わらせた日が <b>{C.RETURN_AFTER_CLEAR_DAYS}日</b> たまると、改心して「なかま」に帰ってきます（好感度 {C.AFFECTION_RETURN} から）。
+          でも、いなくなった子は家出しているだけ。その日のやることを全部終わらせた日が <b>{C.RETURN_AFTER_CLEAR_DAYS}日</b> たまると、あなたを信じて「仲間」に帰ってきます（好感度 {C.AFFECTION_RETURN} から）。
         </p>
         <p className="mt-1 text-xs text-sub">
-          ハート5こ＝{C.AFFECTION_MAX}。70以上は「なかよし」、40より下は「さみしい」で、驚き方が そっけなくなります。卵の間にやり残すと、卵が割れます。
+          ハート5こ＝{C.AFFECTION_MAX}。70以上は「仲良し」、40より下は「寂しい」で、驚き方がそっけなくなります。卵の間にやり残すと、卵が割れます。
         </p>
       </HelpCard>
 
       <HelpCard title="完了のしかた">
-        <p>タスクの行を <b>右にスワイプ</b> で完了、<b>左にスワイプ</b> で できなかった。</p>
+        <p>タスクの行を <b>右にスワイプ</b> で完了、<b>左にスワイプ</b> でできなかった。</p>
         <p className="mt-1 text-xs text-sub">
-          一度完了にしたものは スワイプでは戻せません。まちがえたときは 行の「…」から「完了をとりけす」。できなかったものは、あとから右にスワイプすれば完了にできます。
+          一度完了にしたものはスワイプでは戻せません。間違えたときは行の「…」から「完了を取り消す」。できなかったものは、後から右にスワイプすれば完了にできます。
         </p>
       </HelpCard>
     </div>
@@ -548,7 +551,7 @@ function DemoSettings({ goHome, restart }: { goHome: () => void; restart: () => 
   const state = useGame();
   return (
     <>
-      <p className="mb-2 text-xs text-sub">発表で見せるためのボタンです。ふだんは使わなくて大丈夫。</p>
+      <p className="mb-2 text-xs text-sub">発表で見せるためのボタンです。普段は使わなくて大丈夫。</p>
       <div className="mb-2">
         <ListRow
           sub={`アプリの中の日付: ${formatDate(Rules.today(state))}（${state.dayOffset}日進めている）`}
@@ -559,17 +562,17 @@ function DemoSettings({ goHome, restart }: { goHome: () => void; restart: () => 
         >
           次の日へ進める
         </ListRow>
-        <ListRow sub={`いま ${state.bp} BP。タスクを入れなくても 成長を見せられる`} onClick={() => addDemoBp(200)}>
+        <ListRow sub={`今 ${state.bp} BP。タスクを入れなくても成長を見せられる`} onClick={() => addDemoBp(200)}>
           BPを +200 する
         </ListRow>
         <ListRow sub={beforeNextSub(state)} onClick={() => demoBeforeNextStage() && goHome()}>
-          次の姿の手前まで 進める
+          次の姿の手前まで進める
         </ListRow>
         <ListRow
           sub={
             state.starEgg
-              ? 'もう とどいています（なかまか モンスター変更で 会えます）'
-              : `ほんとうは ${Rules.rouletteKinds().length}体ぜんぶを 完全体まで育てると とどく とくべつな卵。いまの子は なかまに入ります`
+              ? 'もう届いています（仲間かモンスター変更で会えます）'
+              : `本当は${Rules.rouletteKinds().length}体全部を完全体まで育てると届く特別な卵。今の子は仲間に入ります`
           }
           onClick={() => {
             if (getState().starEgg) return;
@@ -577,10 +580,10 @@ function DemoSettings({ goHome, restart }: { goHome: () => void; restart: () => 
             goHome();
           }}
         >
-          夜空の卵（6体目）を とどける
+          夜空の卵（6体目）を届ける
         </ListRow>
-        <ListRow sub="卵がとどく説明（はじめて①〜③）" onClick={restart}>
-          はじめての説明をもう一度見る
+        <ListRow sub="卵が届く説明（初めて①〜③）" onClick={restart}>
+          初めての説明をもう一度見る
         </ListRow>
       </div>
     </>
@@ -605,7 +608,7 @@ function Zukan() {
   return (
     <div className="space-y-3 pb-6">
       <p className="text-xs text-sub">
-        解放した姿 <span className="tabular font-black text-ink">{got}</span> / {total}。解放した姿には ✓ がつきます。押すと くわしく見られるよ
+        解放した姿 <span className="tabular font-black text-ink">{got}</span> / {total}。解放した姿には ✓ がつきます。押すと詳しく見られるよ
       </p>
       {CONFIG.CHARA_KINDS.map((k) => {
         const known = !!zukan[Rules.zukanKey(k.id, 'egg')];
@@ -622,9 +625,9 @@ function Zukan() {
                   ？
                 </span>
                 <div>
-                  <p className="font-black">？？？　とくべつな子</p>
+                  <p className="font-black">？？？　特別な子</p>
                   <p className="mt-1 text-[length:calc(12px*var(--fs))] leading-relaxed text-white/80">
-                    {Rules.rouletteKinds().length}体みんなを 完全体まで育てて なかまに すると…？
+                    {Rules.rouletteKinds().length}体みんなを完全体まで育てると…？（今 {Rules.rouletteKinds().filter((x) => zukan[Rules.zukanKey(x.id, CONFIG.GRADUATE_STAGE)]).length} / {Rules.rouletteKinds().length}体）
                   </p>
                 </div>
               </div>
@@ -640,7 +643,7 @@ function Zukan() {
               <span className="size-3 rounded-full" style={{ background: known ? k.color : '#c9ceda' }} />
               {known ? k.name : '？？？'}
               {known && <span className="text-xs font-bold text-mute">（{k.egg}）</span>}
-              {known && k.special && <span className="ml-auto rounded-full bg-[#a86ce0] px-2 py-0.5 text-[11px] font-black text-white">とくべつ</span>}
+              {known && k.special && <span className="ml-auto rounded-full bg-[#a86ce0] px-2 py-0.5 text-[11px] font-black text-white">特別</span>}
             </p>
             <ul className="grid grid-cols-3 gap-2">
               {CONFIG.STAGES.map((st) => {
@@ -654,7 +657,7 @@ function Zukan() {
                 const body = (
                   <>
                     {seen && (
-                      <span className="absolute top-1 right-1 grid size-5 place-items-center rounded-full bg-ok text-white" aria-label="解放ずみ">
+                      <span className="absolute top-1 right-1 grid size-5 place-items-center rounded-full bg-ok text-white" aria-label="解放済み">
                         <Icon name="check" className="size-3" strokeWidth={2.6} />
                       </span>
                     )}
@@ -718,13 +721,13 @@ function ZukanDetail({ open, onClose }: { open: { kind: CharaKind; stage: Stage 
             <CharaArt chara={{ ...Rules.newEgg(state.lastDate), kind: k.id, hatched: !egg, lv: st.minLv, maxLv: st.minLv }} face={egg ? 'normal' : 'happy'} className="w-[190px]" />
           </div>
           <dl className="text-[length:calc(14px*var(--fs))]">
-            <Info label="姿" value={`${k.name}の ${st.name}`} />
-            <Info label="進化に必要なLv" value={egg ? `その日のやることを ぜんぶ終わらせた日が ${CONFIG.EGG_DAYS}日で うまれる` : st.id === 'baby' ? 'Lv.1（卵から うまれたとき）' : `Lv.${st.minLv}`} />
-            <Info label="育てた性格" value={egg ? '—（うまれる前）' : entry?.personality ? `${entry.personality}（${persona({ personality: entry.personality }).about}）` : '—'} />
+            <Info label="姿" value={`${k.name}の${st.name}`} />
+            <Info label="進化に必要なLv" value={egg ? `その日のやることを全部終わらせた日が${CONFIG.EGG_DAYS}日で生まれる` : st.id === 'baby' ? 'Lv.1（卵から生まれたとき）' : `Lv.${st.minLv}`} />
+            <Info label="育てた性格" value={egg ? '—（生まれる前）' : entry?.personality ? `${persona(entry).label}（${persona(entry).about}）` : '—'} />
             <Info label="解放した日" value={entry?.date ? formatDate(entry.date) : '記録なし（この記録を始める前に解放）'} />
           </dl>
           <p className="mt-3 rounded-2xl bg-bg px-4 py-3 text-[length:calc(14px*var(--fs))] leading-relaxed">
-            <span className="mb-0.5 block text-xs font-bold text-sub">ひとこと</span>
+            <span className="mb-0.5 block text-xs font-bold text-sub">一言</span>
             {k.notes[st.id]}
           </p>
         </div>
@@ -741,7 +744,7 @@ function beforeNextSub(state: GameState) {
   const next = CONFIG.STAGES[idx + 1];
   if (!next) return 'もう最終形態です';
   const grad = next.id === CONFIG.GRADUATE_STAGE ? '（卒業）' : '';
-  return `Lv.${next.minLv - 1} にして 1Lv分のBPを持たせる。「成長」→「1Lv分 あげる」で ${next.secret ? '？？？（ひみつの姿）' : next.name}${grad} になる`;
+  return `Lv.${next.minLv - 1} にして1Lv分のBPを持たせる。「成長」→「1Lv分あげる」で ${next.secret ? '？？？（秘密の姿）' : next.name}${grad}になる`;
 }
 
 /**
@@ -763,15 +766,15 @@ function CharaSettings({ goHome }: { goHome: () => void }) {
     return (
       <Card className="!p-4 text-center">
         <CharaArt chara={chara} className="mx-auto w-[120px]" />
-        <p className="mt-2 text-sm text-sub">性格は、うまれてからのお楽しみ。同じキャラでも、性格で セリフと驚き方が 変わるよ。</p>
+        <p className="mt-2 text-sm text-sub">性格は、生まれてからのお楽しみ。同じキャラでも、性格でセリフと驚き方が変わるよ。</p>
       </Card>
     );
   }
 
   const TIERS: { id: Tier; label: string }[] = [
-    { id: 'high', label: 'なかよし（♥70〜）' },
-    { id: 'mid', label: 'ふつう' },
-    { id: 'low', label: 'さみしい（♥40未満）' },
+    { id: 'high', label: '仲良し（♥70〜）' },
+    { id: 'mid', label: '普通' },
+    { id: 'low', label: '寂しい（♥40未満）' },
   ];
 
   return (
@@ -804,22 +807,22 @@ function CharaSettings({ goHome }: { goHome: () => void }) {
                 style={on ? { background: kind.color } : undefined}
                 aria-current={on ? 'true' : undefined}
               >
-                {x}
+                {persona({ personality: x }).label}
               </span>
             );
           })}
         </div>
         <p className="mt-2 text-sm">
-          <span className="font-black">{chara.personality}</span>
+          <span className="font-black">{p.label}</span>
           <span className="text-sub"> … {p.about}</span>
         </p>
-        <p className="mt-0.5 text-[length:calc(11px*var(--fs))] text-mute">性格は 卵ごとに ランダムで決まります（あとから変えられません）</p>
+        <p className="mt-0.5 text-[length:calc(11px*var(--fs))] text-mute">性格は卵ごとにランダムで決まります（後から変えられません）</p>
       </Card>
 
       {/* 好感度で変わる */}
       <Card className="!p-3.5">
-        <h2 className="mb-1 text-[length:calc(15px*var(--fs))] font-black">タスクを終わらせたときの ひとこと</h2>
-        <p className="mb-2 text-xs text-sub">好感度で 驚き方が かわるよ</p>
+        <h2 className="mb-1 text-[length:calc(15px*var(--fs))] font-black">タスクを終わらせたときの一言</h2>
+        <p className="mb-2 text-xs text-sub">好感度で驚き方が変わるよ</p>
         <ul className="space-y-1.5">
           {TIERS.map((t) => {
             const on = t.id === tier;
@@ -829,7 +832,7 @@ function CharaSettings({ goHome }: { goHome: () => void }) {
                   {t.label}
                   {on && (
                     <span className="rounded-full px-2 py-0.5 text-white" style={{ background: kind.color }}>
-                      いまはここ
+                      今はここ
                     </span>
                   )}
                 </span>
@@ -845,7 +848,7 @@ function CharaSettings({ goHome }: { goHome: () => void }) {
         <h2 className="mb-2 text-[length:calc(15px*var(--fs))] font-black">こんなときは…</h2>
         <dl className="space-y-1.5 text-sm">
           {[
-            ['ぜんぶ終わった', p.allDone[0]],
+            ['全部終わった', p.allDone[0]],
             ['できなかった', p.failed[0]],
             ['BPをあげた', p.fed[0]],
           ].map(([k, v]) => (
@@ -882,7 +885,7 @@ function LookSettings() {
 
   return (
     <>
-      <p className="mb-2 text-xs text-sub">ホームとカレンダーの景色は、時間帯で 朝・昼・夜 に変わります。</p>
+      <p className="mb-2 text-xs text-sub">ホームとカレンダーの景色は、時間帯で朝・昼・夜に変わります。</p>
       <Card className="space-y-4 !p-3.5">
         <div className="space-y-1.5">
           <p className="text-xs font-bold text-sub">画面の明るさ</p>
@@ -919,7 +922,7 @@ function LookSettings() {
               );
             })}
           </div>
-          {accentId === 'chara' && <p className="text-[length:calc(11px*var(--fs))] text-mute">育てている子の色になるよ（卵のうちは あお）</p>}
+          {accentId === 'chara' && <p className="text-[length:calc(11px*var(--fs))] text-mute">育てている子の色になるよ（卵のうちは青）</p>}
         </div>
         <div className="space-y-1.5">
           <p className="text-xs font-bold text-sub">文字の大きさ</p>
@@ -928,7 +931,7 @@ function LookSettings() {
             value={state.settings.fontSize ?? 'm'}
             onChange={(v) => set((st) => (st.fontSize = v))}
             options={[
-              { value: 'm', label: 'ふつう' },
+              { value: 'm', label: '普通' },
               { value: 'l', label: '大きめ' },
               { value: 'xl', label: 'とても大きい' },
             ]}
@@ -959,13 +962,13 @@ function DataSettings({ restart }: { restart: () => void }) {
   const importData = async (file: File) => {
     try {
       const data = JSON.parse(await file.text());
-      if (!data || typeof data.chara !== 'object' || !Array.isArray(data.tasks) || !Array.isArray(data.routines)) throw new Error('形がちがう');
-      if (!confirm('いまのデータを、このファイルの中身に置きかえます。よろしいですか？')) return;
+      if (!data || typeof data.chara !== 'object' || !Array.isArray(data.tasks) || !Array.isArray(data.routines)) throw new Error('形が違う');
+      if (!confirm('今のデータを、このファイルの中身に置き換えます。よろしいですか？')) return;
       saveState(data);
       markOnboarded();
       location.reload();
     } catch {
-      setMsg('読み込めませんでした。このアプリで書き出したファイルをえらんでね');
+      setMsg('読み込めませんでした。このアプリで書き出したファイルを選んでね');
     }
   };
 
@@ -976,7 +979,7 @@ function DataSettings({ restart }: { restart: () => void }) {
         <ListRow sub="タスク・ルーティン・キャラ・記録をファイルに保存" onClick={exportData}>
           データを書き出す
         </ListRow>
-        <ListRow sub="書き出したファイルから元にもどす" onClick={() => fileRef.current?.click()}>
+        <ListRow sub="書き出したファイルから元に戻す" onClick={() => fileRef.current?.click()}>
           データを読み込む
         </ListRow>
         <input
@@ -1000,7 +1003,7 @@ function DataSettings({ restart }: { restart: () => void }) {
         tone="danger"
         className="!px-0"
         onClick={() => {
-          if (!confirm('タスク・キャラ・記録をすべて消して、最初からにします。よろしいですか？')) return;
+          if (!confirm('タスク・キャラ・記録を全て消して、最初からにします。よろしいですか？')) return;
           resetAll();
           resetOnboarding();
           restart();

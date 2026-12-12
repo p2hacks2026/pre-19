@@ -300,7 +300,7 @@ export function Sheet({
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="とじる"
+                aria-label="閉じる"
                 className="grid size-9 place-items-center rounded-full text-ink2 hover:bg-bg"
               >
                 <Icon name="x" className="size-5" />

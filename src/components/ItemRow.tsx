@@ -126,7 +126,7 @@ export function ItemRow({
           const dx = x.get();
           const v = x.getVelocity();
           if (busy) {
-            if (Math.abs(dx) > 30 && rowRef.current) fx.floatText('リアクション中… ちょっとまってね', rowRef.current.getBoundingClientRect());
+            if (Math.abs(dx) > 30 && rowRef.current) fx.floatText('リアクション中… ちょっと待ってね', rowRef.current.getBoundingClientRect());
             animate(x, 0, { type: 'spring', stiffness: 500, damping: 35 });
             return;
           }

@@ -75,19 +75,19 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                   <EggReel kind={egg.kind} onLanded={() => setLanded(true)} className="rounded-[28px] bg-white/40" />
                 )
               }
-              title={landed ? `${Rules.kindOf(egg).egg}がとどいたよ！` : 'どの卵が とどくかな…？'}
+              title={landed ? `${Rules.kindOf(egg).egg}が届いたよ！` : 'どの卵が届くかな…？'}
               disabled={!landed}
               text={
                 <>
-                  この卵は、あなたががんばると育ちます。
+                  この卵は、あなたが頑張ると育ちます。
                   <br />
-                  {CONFIG.EGG_DAYS}日つづけて、その日のタスクを
+                  {CONFIG.EGG_DAYS}日続けて、その日のタスクを
                   <br />
-                  ぜんぶ終わらせると…？
+                  全部終わらせると…？
                 </>
               }
               step={0}
-              button="うけとる"
+              button="受け取る"
               onNext={() => setStep(1)}
             />
           )}
@@ -95,36 +95,36 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           {step === 1 && (
             <div className="flex flex-1 flex-col px-6 pt-[calc(env(safe-area-inset-top)+28px)] pb-[calc(env(safe-area-inset-bottom)+24px)]">
               <p className="text-right text-xs font-bold text-mute">2 / 3</p>
-              <h1 className="mt-2 mb-5 text-[length:calc(24px*var(--fs))] font-black">{CONFIG.EGG_DAYS}日つづけたら うまれる！</h1>
+              <h1 className="mt-2 mb-5 text-[length:calc(24px*var(--fs))] font-black">{CONFIG.EGG_DAYS}日続けたら生まれる！</h1>
               <ol className="space-y-2.5">
-                {['卵がとどく', 'ひびが入る', 'もうすぐ…！'].map((t, i) => (
+                {['卵が届く', 'ひびが入る', 'もうすぐ…！'].map((t, i) => (
                   <li key={t} className="flex items-center gap-3 rounded-[20px] border border-line bg-card px-4 py-3 shadow-[0_2px_6px_rgb(31_41_69/0.08)]">
                     <CharaArt chara={{ ...egg, hatched: false, eggDays: i }} className="w-11 shrink-0" />
                     <span>
                       <span className="block text-[length:calc(11px*var(--fs))] font-bold text-blue">{i + 1}日目</span>
                       <span className="block font-black">{t}</span>
-                      <span className="block text-[length:calc(11px*var(--fs))] text-mute">その日のタスクをぜんぶ完了</span>
+                      <span className="block text-[length:calc(11px*var(--fs))] text-mute">その日のタスクを全部完了</span>
                     </span>
                   </li>
                 ))}
               </ol>
               <div className="mt-4 rounded-[20px] bg-orange-light px-4 py-3 text-[length:calc(13px*var(--fs))]">
-                <p className="font-black text-[#b26a00]">卵のあいだにサボると…？</p>
+                <p className="font-black text-[#b26a00]">卵の間にサボると…？</p>
                 <p className="mt-1 text-ink2">
                   卵が割れて、新しい卵からやり直し。
                   <br />
-                  うまれたあとも、サボると好感度が下がって、
+                  生まれたあとも、サボると好感度が下がって、
                   <br />
-                  何日もつづくと愛想をつかして いなくなっちゃう。
+                  何日も続くと愛想をつかしていなくなっちゃう。
                 </p>
               </div>
               <div className="mt-auto pt-6">
                 <Dots step={1} />
                 <MainButton tone="blue" className="mt-4 w-full" onClick={() => setAdding(true)}>
-                  さいしょのタスクを入れる
+                  最初のタスクを入れる
                 </MainButton>
                 <button type="button" onClick={() => setStep(2)} className="mt-3 w-full text-center text-xs font-bold text-mute">
-                  あとで入れる
+                  後で入れる
                 </button>
               </div>
               <Sheet open={adding} onClose={() => setAdding(false)} title="タスクを追加">
@@ -154,12 +154,12 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                   </div>
                 </div>
               }
-              title="さあ、はじめよう！"
+              title="さあ、始めよう！"
               text={
                 <>
                   タスクを終わらせるたびに <BangBadge size={16} /> がたまって、
                   <br />
-                  卵があたたまっていくよ。
+                  卵が温まっていくよ。
                   <br />
                   まずは今日のタスクを1つ入れてみよう。
                 </>
@@ -179,7 +179,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
               extra={
                 // ver3: 一番はじめに 自分の名前をつける（キャラが呼んでくれる。あとから設定で変えられる）
                 <label className="mt-4 block text-left">
-                  <span className="mb-1 block text-xs font-bold text-sub">あなたの名前（あとから設定で変えられます）</span>
+                  <span className="mb-1 block text-xs font-bold text-sub">あなたの名前（後から設定で変えられます）</span>
                   <input
                     className={inputClass}
                     value={userName}
@@ -191,7 +191,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                 </label>
               }
               step={2}
-              button="はじめる"
+              button="始める"
               disabled={!userName.trim()}
               onNext={() => {
                 act((s) => {

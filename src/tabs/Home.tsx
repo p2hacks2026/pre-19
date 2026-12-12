@@ -23,7 +23,7 @@ import { CharaStage, charaCtl } from '../chara/CharaStage';
 import { roulette, RouletteOverlay } from '../chara/EggRoulette';
 import { fx } from '../chara/fx';
 import { wait } from '../chara/motionPref';
-import { doneLine, greeting, persona, pick, SERIFS, tierOf } from '../chara/serifs';
+import { doneLine, greeting, persona, pick, SERIFS, steady, talkLine, tierOf } from '../chara/serifs';
 import { buzz, playOrb, playSmallCrack, playSound, type SoundName } from '../chara/sfx';
 import { stage, useStage, type Queued } from '../chara/stage';
 import { BangBadge, Icon, InfinityMark } from '../components/icons';
@@ -135,17 +135,17 @@ export function Home() {
       const g = growth(look);
       // 性格でセリフが変わる
       const P = persona(look);
-      if (g.next) [title, sub] = P.want(g.need - g.have, g.next.name);
-      else title = P.maxed;
+      if (g.next) [title, sub] = steady(P.want(g.need - g.have, g.next.name));
+      else title = steady(P.maxed);
     } else if (!look.hatched) {
-      title = `きょうは ${look.eggDays + 1}日目！`;
-      sub = '今日のやることを ぜんぶ終わらせよう';
+      title = `今日は ${look.eggDays + 1}日目！`;
+      sub = '今日のやることを全部終わらせよう';
     } else if (items.length <= 1) {
-      sub = 'タスクを入れて 驚かせてね';
+      sub = 'タスクを入れて驚かせてね';
     } else if (todoCount > 0) {
-      sub = `まだのやることが ${todoCount}つ あるよ`;
+      sub = `まだのやることが ${todoCount}つあるよ`;
     } else {
-      sub = '今日のぶんは ぜんぶ終わった！';
+      sub = '今日の分は全部終わった！';
     }
   }
 
@@ -343,7 +343,7 @@ function NameForm({ chara, onDone }: { chara: Chara; onDone: () => void }) {
     act((s) => {
       s.chara.name = v.trim();
     });
-    stage.setMessage(v.trim() ? `${v.trim()}！ いい名前でしょ？ これから よろしくね！` : '');
+    stage.setMessage(v.trim() ? `${v.trim()}！ いい名前でしょ？ これからよろしくね！` : '');
     onDone();
   };
   return (
@@ -359,7 +359,7 @@ function NameForm({ chara, onDone }: { chara: Chara; onDone: () => void }) {
         <p className="text-sm text-ink2">
           {SERIFS.askName}
           <br />
-          <span className="text-xs text-sub">あとから 設定の「プロフィール」でも変えられます</span>
+          <span className="text-xs text-sub">後から設定の「プロフィール」でも変えられます</span>
         </p>
       </div>
       <input
@@ -375,7 +375,7 @@ function NameForm({ chara, onDone }: { chara: Chara; onDone: () => void }) {
         この名前にする
       </MainButton>
       <button type="button" className="w-full text-center text-xs font-bold text-mute" onClick={() => save('')}>
-        あとで（「{kind.name}」のまま）
+        後で（「{kind.name}」のまま）
       </button>
     </form>
   );
@@ -461,7 +461,7 @@ export function Hearts({ affection, className = '' }: { affection: number; class
 /** 好感度の気分（ハートの横に出す一言） */
 export function moodLabel(affection: number) {
   const t = tierOf(affection);
-  return t === 'high' ? 'なかよし' : t === 'mid' ? 'ふつう' : 'さみしい…';
+  return t === 'high' ? '仲良し' : t === 'mid' ? '普通' : '寂しい…';
 }
 
 function LvGauge({ chara }: { chara: Chara }) {
@@ -497,7 +497,7 @@ function EggGauge({ chara }: { chara: Chara }) {
   return (
     <>
       <p className="text-xs font-bold text-ink2">
-        生まれるまで あと{left}日　今日 {chara.eggDays + 1} / {CONFIG.EGG_DAYS} 日目
+        生まれるまであと{left}日　今日 {chara.eggDays + 1} / {CONFIG.EGG_DAYS} 日目
       </p>
       <div className="flex gap-1">
         {Array.from({ length: CONFIG.EGG_DAYS }, (_, i) => (
@@ -589,13 +589,13 @@ function StreakBanner({ streak }: { streak: number }) {
               <span className="text-2xl">日連続！</span>
             </p>
             <p className="mt-2 text-xs font-bold text-[#4a5270]">
-              {big ? milestoneNote(streak) : '今日もぜんぶ終わらせて のばそう'}
+              {big ? milestoneNote(streak) : '今日も全部終わらせて伸ばそう'}
             </p>
           </>
         ) : (
           <>
             <p className="mt-3 text-[28px] leading-tight font-black">今日から<br />スタート！</p>
-            <p className="mt-2 text-xs font-bold text-[#4a5270]">やることを ぜんぶ終わらせると 1日目</p>
+            <p className="mt-2 text-xs font-bold text-[#4a5270]">やることを全部終わらせると 1日目</p>
           </>
         )}
       </motion.div>
@@ -605,10 +605,10 @@ function StreakBanner({ streak }: { streak: number }) {
 
 /** きりのいい数字の日の、ひとこと */
 function milestoneNote(n: number) {
-  if (n >= 100) return `${n}日！ もう立派な習慣だね。ほんとうに すごい！`;
-  if (n >= 30) return 'ひと月以上つづいた！ 胸をはっていいよ';
-  if (n >= 7) return '1週間以上つづいた！ この調子！';
-  return 'いい流れ！ このまま つづけよう';
+  if (n >= 100) return `${n}日！ もう立派な習慣だね。本当にすごい！`;
+  if (n >= 30) return 'ひと月以上続いた！ 胸を張っていいよ';
+  if (n >= 7) return '1週間以上続いた！ この調子！';
+  return 'いい流れ！ このまま続けよう';
 }
 
 /** 0 から to まで数字が増えていく */
@@ -694,7 +694,7 @@ function TodaySheet({
             }`}
           >
             <BangBadge size={16} />
-            {bonusGot ? `全部達成ボーナス +${CONFIG.ALL_DONE_BONUS} BP ゲット！` : `あと ${notDone}つ 終わらせると ボーナス +${CONFIG.ALL_DONE_BONUS} BP`}
+            {bonusGot ? `全部達成ボーナス +${CONFIG.ALL_DONE_BONUS} BP ゲット！` : `あと ${notDone}つ終わらせるとボーナス +${CONFIG.ALL_DONE_BONUS} BP`}
           </p>
         )}
       </div>
@@ -737,7 +737,7 @@ function TodaySheet({
                                 act((s) => Rules.setStatus(s, i, 'todo', undefined, true));
                               }}
                             >
-                              完了をとりけす（BPも返す）
+                              完了を取り消す（BPも返す）
                             </MenuItem>
                           </Menu>
                         </>
@@ -756,7 +756,7 @@ function TodaySheet({
         {expired.length > 0 && (
           <section className="mt-5">
             <h3 className="mb-2 flex items-baseline gap-1.5 text-[length:calc(13px*var(--fs))] font-black text-ink2">
-              期限切れ <span className="text-xs font-bold text-mute">終わらせると 好感度 ♥+{CONFIG.AFFECTION_LATE}（BPはなし）</span>
+              期限切れ <span className="text-xs font-bold text-mute">終わらせると好感度 ♥+{CONFIG.AFFECTION_LATE}（BPはなし）</span>
             </h3>
             <ul className="space-y-2">
               {expired.map((t) => (
@@ -926,7 +926,7 @@ function GrowPanel({
         <span className="text-ink">次の姿まで</span>
         <span className="tabular flex items-center gap-1.5 text-blue-strong">
           <BangBadge size={18} />
-          {g.next ? `${g.have} / ${g.need}` : 'さいごの姿！'}
+          {g.next ? `${g.have} / ${g.need}` : '最後の姿！'}
         </span>
       </div>
       <div className="mt-2 h-3 overflow-hidden rounded-md bg-gauge-bg">
@@ -966,7 +966,7 @@ function FeedButtons({ chara, bp, busy }: { chara: Chara; bp: number; busy: bool
         >
           <BangBadge size={22} />
           <span>
-            1Lv分 あげる <span className="tabular text-sm opacity-90">（{oneLv}）</span>
+            1Lv分あげる <span className="tabular text-sm opacity-90">（{oneLv}）</span>
           </span>
         </button>
         <button
@@ -975,17 +975,17 @@ function FeedButtons({ chara, bp, busy }: { chara: Chara; bp: number; busy: bool
           onClick={(e) => give(bp, e.currentTarget)}
           className="flex h-[52px] flex-[2] items-center justify-center rounded-[26px] border-2 border-blue-strong bg-card text-sm font-bold text-blue-strong transition-transform select-none active:scale-[0.97] disabled:opacity-45"
         >
-          ぜんぶ <span className="tabular ml-1">（{bp}）</span>
+          全部 <span className="tabular ml-1">（{bp}）</span>
         </button>
       </div>
       <p className="mt-1.5 text-center text-xs font-bold text-sub" aria-live="polite">
         {busy
-          ? 'もぐもぐ… 食べ終わるまで まってね'
+          ? 'もぐもぐ… 食べ終わるまで待ってね'
           : bp <= 0
-            ? 'タスクを完了すると ！（BP）が たまります'
+            ? 'タスクを完了すると ！（BP）がたまります'
             : bp < oneLv
-              ? `1Lv分まで あと ${oneLv - bp} BP。「ぜんぶ」なら あげられる`
-              : `次のLvまで あと ${oneLv} BP`}
+              ? `1Lv分まであと ${oneLv - bp} BP。「全部」ならあげられる`
+              : `次のLvまであと ${oneLv} BP`}
       </p>
     </>
   );
@@ -998,7 +998,7 @@ function reminder(state: GameState): string | null {
     .filter((t) => t.status === 'todo' && t.due && t.due >= today && daysBetween(today, t.due) <= 1)
     .sort((a, b) => a.due!.localeCompare(b.due!))[0];
   if (!near || !state.chara.hatched) return null;
-  return persona(state.chara).deadline(near.name, daysBetween(today, near.due!));
+  return steady(persona(state.chara).deadline(near.name, daysBetween(today, near.due!)));
 }
 
 /** 進化した姿ごとの音（ver3）。ここにない段階は 'evolve' */
@@ -1053,7 +1053,7 @@ async function playEvent(
       return 'normal';
     case 'allDone':
       buzz([40, 60, 40]);
-      say(look.hatched ? pick(P.allDone) : SERIFS.eggAllDone);
+      say(look.hatched ? pick(P.allDone) : pick(SERIFS.eggAllDone));
       show(look, 'surprised');
       await charaCtl.react(look.hatched ? P.motion.allDone : 'wobble');
       return 'surprised';
@@ -1063,7 +1063,7 @@ async function playEvent(
       const big = Rules.isStreakMilestone(e.streak);
       playSound(big ? 'party' : 'streak');
       stage.setBanner({ streak: e.streak });
-      say(look.hatched ? (big ? P.milestone(e.streak) : P.streak(e.streak)) : SERIFS.eggStreak(e.streak));
+      say(look.hatched ? pick(big ? P.milestone(e.streak) : P.streak(e.streak)) : SERIFS.eggStreak(e.streak));
       show(look, look.hatched ? 'surprised' : 'normal');
       if (big) {
         buzz([40, 60, 40, 60, 120]);
@@ -1087,7 +1087,7 @@ async function playEvent(
       const next = setLvKeepStage(look, e.lv);
       next.exp = Math.min(look.exp, Rules.expToNext(next.lv) - 1);
       buzz([30, 40, 30]);
-      say(P.levelUp(e.lv));
+      say(pick(P.levelUp(e.lv)));
       show(next, 'surprised');
       charaCtl.mark(`Lv.${e.lv}`, 'lv');
       await charaCtl.react('spin');
@@ -1095,7 +1095,7 @@ async function playEvent(
     }
     case 'evolve':
       buzz([60, 80, 60, 80, 140]);
-      say(P.evolve(e.stage));
+      say(pick(P.evolve(e.stage)));
       show({ ...look, lv: look.pendingLv ?? look.lv }, 'surprised');
       charaCtl.confetti(e.stage.id === 'ultimate' ? 36 : 18);
       // ver3: 完全体・最終形態・超最終形態は それぞれ別の音（上になるほど豪華）
@@ -1111,7 +1111,7 @@ async function playEvent(
       await charaCtl.react('wobble');
       return 'normal';
     case 'noBp':
-      say(P.noBp);
+      say(pick(P.noBp));
       show(look, 'sad');
       await charaCtl.react('shake');
       return 'sad';
@@ -1127,14 +1127,17 @@ async function playEvent(
       await charaCtl.react('wobble');
       await charaCtl.react('wobble', { sound: 'crack' }); // ver3: 殻が割れる「パキパキッ」
       buzz([60, 80, 140]);
-      say(P.hatch);
+      say(pick(P.hatch));
       show({ ...look, hatched: true, lv: 1, maxLv: 1, exp: 0, affection: CONFIG.AFFECTION_START }, 'surprised');
       charaCtl.mark('！');
       charaCtl.confetti(16);
       await charaCtl.react('hatch');
       // ver3: うまれたら 名前をつける
-      await wait(900);
-      if (!getState().chara.name) stage.setNaming(true);
+      await wait(500);
+      playSound('evolve1'); // ver5: 続けて「幼体になった」音
+      await wait(1500);
+      const born = getState().chara;
+      if (born.hatched && !born.name) stage.setNaming(true);
       return 'surprised';
     }
     case 'dayClear':
@@ -1144,7 +1147,7 @@ async function playEvent(
       await charaCtl.react('jump');
       return 'happy';
     case 'affectionDown': {
-      say(P.affectionDown(Math.round((e.unfinished / e.total) * 100), e.affection, e.zeroStreak));
+      say(pick(P.affectionDown(Math.round((e.unfinished / e.total) * 100), e.affection, e.zeroStreak)));
       show({ ...look, affection: e.affection }, 'sad');
       charaCtl.mark(`♥ −${e.drop}`, 'down');
       await charaCtl.react('droop');
@@ -1162,16 +1165,22 @@ async function playEvent(
       const egg = getState().chara;
       await roulette.play(egg.kind);
       show({ ...egg, hatched: false, eggDays: 0, lv: 0, exp: 0 }, 'normal');
-      say(`${isSpecial(egg) ? SERIFS.starEgg : SERIFS.newEgg} 前の子には「その他」の モンスター変更で いつでも会えるよ`);
+      say(`${isSpecial(egg) ? SERIFS.starEgg : SERIFS.newEgg} ${SERIFS.partyHint}`);
       await charaCtl.react('rollIn');
       return 'normal';
     }
+    case 'newDay':
+      // ver5: 次の日になった音
+      say(pick(SERIFS.newDay));
+      playSound('newDay');
+      await wait(1300);
+      return 'normal';
     case 'starEgg': {
-      // 12/12: とくべつな子の「夜空の卵」（デモ用ボタンから）。ほんとうは 卒業などで 新しい卵がとどくときに 出る
+      // 12/12: とくべつな子の「夜空の卵」（デモ用ボタン・すでに5種類とも育て終わっていたとき）。ふだんは 卒業などで 新しい卵がとどくときに 出る
       const egg = getState().chara;
       await roulette.play(egg.kind);
       show(egg, 'normal');
-      say(SERIFS.starEgg);
+      say(look.hatched ? `${SERIFS.starEgg} ${SERIFS.partyHint}` : SERIFS.starEgg);
       await charaCtl.react('rollIn');
       return 'normal';
     }
@@ -1180,20 +1189,20 @@ async function playEvent(
       // 「その他」から来るので、前の子は見せずに、新しい子が転がって入ってくる
       const now = getState().chara;
       show(now, now.hatched ? 'surprised' : 'normal');
-      say(now.hatched ? persona(now).hello : pick(SERIFS.egg));
+      say(now.hatched ? pick(persona(now).hello) : pick(SERIFS.egg));
       await charaCtl.react('rollIn');
       return now.hatched ? 'surprised' : 'normal';
     }
     case 'eggBroken':
     case 'left': {
-      say(e.type === 'left' ? SERIFS.left(e.name, e.reason) : SERIFS.eggBroken);
+      say(e.type === 'left' ? pick(SERIFS.left(e.name, e.reason)) : SERIFS.eggBroken);
       show(look, 'sad');
       await wait(900);
-      await charaCtl.react('vanish');
+      await charaCtl.react('vanish', e.type === 'left' ? { sound: 'runaway' } : undefined); // ver5: 逃げられた音
       await wait(400);
       if (e.type === 'left') {
         // ver3: 家出しているだけ。また会えるかも…？
-        say(SERIFS.leftHint(e.name));
+        say(pick(SERIFS.leftHint(e.name)));
         await wait(3200);
       }
       // 新しい卵をルーレットでえらぶ（何が生まれるかはランダム）
@@ -1205,7 +1214,7 @@ async function playEvent(
       return 'normal';
     }
     case 'talk':
-      say(greeting(look, getState().settings.userName));
+      say(talkLine(look, getState().settings.userName));
       show(look, look.hatched && !low ? 'happy' : 'normal');
       // ver3: さわったときは「ぽよ」
       await charaCtl.react(look.hatched ? (low ? P.motion.low : P.motion.talk) : 'wobble', { sound: 'poyo' });
@@ -1213,7 +1222,7 @@ async function playEvent(
     case 'returned':
       // ver3: 家出していた子が 改心して帰ってきた（なかまに入る）
       buzz([40, 60, 40]);
-      say(SERIFS.returned(e.name));
+      say(pick(SERIFS.returned(e.name)));
       show(look, look.hatched ? 'happy' : 'normal');
       charaCtl.mark('♥', 'heart');
       charaCtl.confetti(18);

@@ -39,7 +39,7 @@ export function CharaArt({ chara, face = 'normal', className = '' }: { chara: Ch
       ) : (
         <img
           src={src}
-          alt={stage.id === 'egg' ? 'ふしぎな卵' : `${kind.name}（${stage.name}）`}
+          alt={stage.id === 'egg' ? '不思議な卵' : `${kind.name}（${stage.name}）`}
           className="size-full object-contain"
           draggable={false}
           onError={() => {
@@ -172,7 +172,7 @@ function FaceParts({ face }: { face: Face }) {
 /** 卵。ひびは全部終わらせた日の数だけ増える */
 function Egg({ cracks }: { cracks: number }) {
   return (
-    <svg viewBox="0 0 200 200" className="size-full" role="img" aria-label="ふしぎな卵">
+    <svg viewBox="0 0 200 200" className="size-full" role="img" aria-label="不思議な卵">
       <ellipse cx="100" cy="188" rx="48" ry="7" fill="#2F3441" opacity="0.08" />
       <path d="M100 26 C140 26 160 96 160 128 C160 164 134 186 100 186 C66 186 40 164 40 128 C40 96 60 26 100 26 Z" fill="#FFF8E8" stroke="#E9DFC8" strokeWidth="3" />
       <circle cx="78" cy="96" r="10" fill="#FFD66E" opacity="0.7" />

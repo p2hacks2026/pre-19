@@ -113,6 +113,19 @@ export function nextEgg(state: GameState, dateStr: DateStr): Chara {
   return newEgg(dateStr, Math.random, ownedKinds(state));
 }
 
+/**
+ * 条件がそろっていたら、次の卵を待たずに夜空の卵を届ける（ver5）。
+ * 前は「次の卵がとどくとき」にしか調べなかったので、6体目が入る前に5種類とも育て終わっていたデータでは
+ * 最終形態・超最終形態まで育てても届かなかった。いま育てている子（卵も）は なかまに入るので、消えない
+ */
+export function deliverStarEgg(state: GameState): GameEvent[] {
+  if (!starEggReady(state)) return [];
+  state.party.push(state.chara);
+  state.chara = starEgg(state.lastDate);
+  state.starEgg = true;
+  return [{ type: 'starEgg' }];
+}
+
 /** アプリの中の「今日」（デモで進めた分を足す） */
 export function today(state: GameState, now = new Date()): DateStr {
   return addDays(toDateStr(now), state.dayOffset);
@@ -124,7 +137,7 @@ export function kindOf(chara: Chara) {
 
 /** キャラの表示名。卵の間は、何が生まれるかわからないので「ふしぎな卵」 */
 export function charaName(chara: Chara): string {
-  if (!chara.hatched) return 'ふしぎな卵';
+  if (!chara.hatched) return '不思議な卵';
   return chara.name || kindOf(chara).name;
 }
 

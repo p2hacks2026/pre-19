@@ -49,6 +49,8 @@ export function act(fn: (draft: GameState) => GameEvent[] | void, origin?: DOMRe
   const draft = structuredClone(state);
   const events = fn(draft) || [];
   Rules.syncZukan(draft, Rules.today(draft)); // ver4: 新しく解放した姿を図鑑に記録する
+  events.push(...Rules.deliverStarEgg(draft)); // ver5: 5種類とも完全体まで育っていたら、夜空の卵を届ける
+  Rules.syncZukan(draft, Rules.today(draft)); // 届いた夜空の卵も図鑑に入れる
   state = draft;
   saveState(state);
   emit();
@@ -87,9 +89,11 @@ function checkDateNow() {
   const day = Rules.today(state);
   if (state.lastDate < day) {
     stage.setMessage('');
-    act((s) => Rules.advanceTo(s, day));
+    act((s) => [{ type: 'newDay' }, ...Rules.advanceTo(s, day)]);
   }
   if (state.logins[day] !== true) act((s) => Rules.login(s));
+  // ver5: 6体目が入る前に5種類とも育て終わっていたデータでは、開いたときに夜空の卵を届ける
+  if (Rules.starEggReady(state)) act(() => []);
 }
 
 /** デモ用: BPを増やす（タスクを入れなくても成長を見せられる） */

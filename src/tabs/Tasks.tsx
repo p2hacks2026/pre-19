@@ -1,7 +1,7 @@
 // =============================================================
 // Tasks.tsx  タスクタブ（Figma「画面案 v3実験」のタスク一覧・追加・編集シート）
 // 1回だけのTodo（毎週などの繰り返しはルーティンへ）
-//   上に「タスク」と残り件数、右上に「並べ替え」（今日まで／すべて／期限なし／終わった）
+//   上に「タスク」と残り件数、右上に「並べ替え」（今日まで／全て／期限なし／終わった）
 //   タグは一列に並べて、増えたら横にスライド
 //   期限ごとにグループ分けして、今日やるものが一番上
 //   行の「…」で「編集する」「削除する」（完了したものは「完了をとりけす」も）。右下の＋で追加シート
@@ -19,14 +19,14 @@ import * as Rules from '../game/rules';
 import type { Task } from '../game/types';
 import { act, useGame } from '../store';
 
-type Show = '今日まで' | 'すべて' | '期限なし' | '終わった';
-const SHOWS: Show[] = ['すべて', '今日まで', '期限なし', '終わった'];
+type Show = '今日まで' | '全て' | '期限なし' | '終わった';
+const SHOWS: Show[] = ['全て', '今日まで', '期限なし', '終わった'];
 
 export function Tasks() {
   const state = useGame();
   const today = Rules.today(state);
-  const [tag, setTag] = useState<string>('すべてのタグ');
-  const [show, setShow] = useState<Show>('すべて');
+  const [tag, setTag] = useState<string>('全てのタグ');
+  const [show, setShow] = useState<Show>('全て');
   const [sortOpen, setSortOpen] = useState(false);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [editing, setEditing] = useState<Task | 'new' | null>(null);
@@ -35,7 +35,7 @@ export function Tasks() {
   const finishedBefore = (t: Task) => t.status === 'done' && t.doneDate! < today;
   const isLate = (t: Task) => t.status === 'failed' && t.failedDate! < today;
 
-  let list = state.tasks.filter((t) => tag === 'すべてのタグ' || t.tag === tag);
+  let list = state.tasks.filter((t) => tag === '全てのタグ' || t.tag === tag);
   if (show === '終わった') list = list.filter((t) => t.status === 'done' || (t.status === 'failed' && !isLate(t)));
   else list = list.filter((t) => !finishedBefore(t));
   if (show === '今日まで') list = list.filter((t) => t.due && t.due <= today);
@@ -43,13 +43,13 @@ export function Tasks() {
 
   const left = state.tasks.filter((t) => t.status === 'todo').length;
   const groups = groupByDue(list, today, show === '終わった');
-  const tags = ['すべてのタグ', ...CONFIG.TAGS];
+  const tags = ['全てのタグ', ...CONFIG.TAGS];
 
   return (
     <div className="px-5 pt-[calc(env(safe-area-inset-top)+20px)]">
       <div className="mb-3 flex items-center justify-between">
         <h1 className="text-[length:calc(26px*var(--fs))] font-black">
-          タスク <span className="text-sm font-bold text-mute">のこり{left}件</span>
+          タスク <span className="text-sm font-bold text-mute">残り{left}件</span>
         </h1>
         <div className="relative">
           <button
@@ -59,7 +59,7 @@ export function Tasks() {
             className="flex h-[30px] items-center gap-1 rounded-full border border-line bg-card pr-3.5 pl-3 text-xs font-bold text-blue shadow-[var(--shadow-soft)]"
           >
             <Icon name="sort" className="size-4" />
-            {show === 'すべて' ? '並べ替え' : show}
+            {show === '全て' ? '並べ替え' : show}
           </button>
           <AnimatePresence>
             {sortOpen && (
@@ -75,7 +75,7 @@ export function Tasks() {
                         setSortOpen(false);
                       }}
                     >
-                      {o === 'すべて' ? 'すべて（期限順）' : o}
+                      {o === '全て' ? '全て（期限順）' : o}
                     </MenuItem>
                   ))}
                 </Menu>
@@ -108,7 +108,7 @@ export function Tasks() {
             <section key={g.key} className="space-y-2">
               <h2 className="flex items-baseline gap-1.5 pt-1">
                 <span className={`text-[length:calc(13px*var(--fs))] font-black ${g.late ? 'text-ng' : 'text-ink2'}`}>{g.label}</span>
-                <span className="text-xs text-mute">{g.key === 'today' ? `のこり${g.left}件` : `${g.tasks.length}件`}</span>
+                <span className="text-xs text-mute">{g.key === 'today' ? `残り${g.left}件` : `${g.tasks.length}件`}</span>
               </h2>
               <motion.ul layout className="space-y-2">
                 <AnimatePresence initial={false}>
@@ -153,7 +153,7 @@ export function Tasks() {
                                     act((s) => Rules.setStatus(s, { type: 'task', id: t.id }, 'todo', undefined, true));
                                   }}
                                 >
-                                  完了をとりけす
+                                  完了を取り消す
                                 </MenuItem>
                               )}
                               <MenuItem
@@ -186,7 +186,7 @@ export function Tasks() {
               </motion.ul>
             </section>
           ))}
-          <p className="pt-2 text-center text-[length:calc(11px*var(--fs))] text-mute">右にスワイプで完了・左でできなかった（完了のとりけしは「…」から）</p>
+          <p className="pt-2 text-center text-[length:calc(11px*var(--fs))] text-mute">右にスワイプで完了・左でできなかった（完了の取り消しは「…」から）</p>
         </div>
       ) : (
         <Empty>{show === '終わった' ? '終わったタスクはまだありません' : 'やることはありません。右下の ＋ から追加しよう'}</Empty>
@@ -257,14 +257,14 @@ function dueText(task: Task, today: string) {
   const d = daysBetween(today, task.due);
   const time = task.time ? ` ${task.time}` : '';
   if (task.status === 'done') return `${formatDate(task.doneDate ?? task.due)} に完了`;
-  if (d < 0) return `${-d}日すぎてる（${formatDate(task.due)}）`;
+  if (d < 0) return `${-d}日過ぎてる（${formatDate(task.due)}）`;
   if (d === 0) return `今日${time}まで`;
   if (d === 1) return `明日${time}まで`;
   const x = parseDate(task.due);
   return `${x.getMonth() + 1}/${x.getDate()}${time}まで`;
 }
 
-type DueChoice = '今日' | '明日' | '日付をえらぶ' | '期限なし';
+type DueChoice = '今日' | '明日' | '日付を選ぶ' | '期限なし';
 
 /** タスクの追加・編集シートの中身（ホームのシートからも使う） */
 export function TaskForm({ task, today, onDone }: { task: Task | null; today: string; onDone: () => void }) {
@@ -277,14 +277,14 @@ export function TaskForm({ task, today, onDone }: { task: Task | null; today: st
         ? '今日'
         : task.due === tomorrow
           ? '明日'
-          : '日付をえらぶ';
+          : '日付を選ぶ';
   const [name, setName] = useState(task?.name ?? '');
   const [choice, setChoice] = useState<DueChoice>(initialChoice);
-  const [date, setDate] = useState(task?.due && initialChoice === '日付をえらぶ' ? task.due : addDays(today, 2));
+  const [date, setDate] = useState(task?.due && initialChoice === '日付を選ぶ' ? task.due : addDays(today, 2));
   const [time, setTime] = useState(task?.time ?? '');
   const [tag, setTag] = useState(task?.tag ?? CONFIG.TAGS[0]);
 
-  const due = choice === '今日' ? today : choice === '明日' ? tomorrow : choice === '日付をえらぶ' ? date : null;
+  const due = choice === '今日' ? today : choice === '明日' ? tomorrow : choice === '日付を選ぶ' ? date : null;
 
   return (
     <form
@@ -315,8 +315,8 @@ export function TaskForm({ task, today, onDone }: { task: Task | null; today: st
         <TagPicker value={tag} onChange={setTag} />
       </Field>
       <Field label="期限">
-        <Choice label="期限" options={['今日', '明日', '日付をえらぶ', '期限なし'] as const} value={choice} onChange={setChoice} />
-        {choice === '日付をえらぶ' && (
+        <Choice label="期限" options={['今日', '明日', '日付を選ぶ', '期限なし'] as const} value={choice} onChange={setChoice} />
+        {choice === '日付を選ぶ' && (
           <input type="date" className={inputClass} value={date} min={today} onChange={(e) => e.target.value && setDate(e.target.value)} />
         )}
         {due && <TimeField value={time} onChange={setTime} />}
@@ -334,7 +334,7 @@ export function TaskForm({ task, today, onDone }: { task: Task | null; today: st
           className="flex w-full items-center justify-center gap-1.5 rounded-full border border-line py-2.5 text-sm font-bold text-ink2"
         >
           <Icon name="back" className="size-4" />
-          完了をとりけす（もらったBPも返す）
+          完了を取り消す（もらったBPも返す）
         </button>
       )}
       {task && (

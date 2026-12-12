@@ -14,8 +14,11 @@
 | munch | BPをあげた（もぐもぐ。作る音: かぶりつく音3回＋「おいしい♪」） |
 | （playOrb） | BPの玉がキャラにとどいた（glass_002.mp3 を、玉ごとに ド・レ・ミ・ソ… と高くして鳴らす） |
 | levelup | Lvアップ |
-| evolve | 進化（いちばん豪華に） |
-| hatch | 卵がかえった |
+| hatch → evolve1 | 卵から生まれた → 幼体になった（ver5: hatch.mp3 のあとに evolve-baby.mp3） |
+| evolve / evolve2 / evolve3 | 成体 / 完全体 / 最終形態になった（ver5: evolve-adult / evolve-complete / evolve-final.mp3） |
+| eggGet | 新しい卵が届いた（ver5: egg-get.mp3） |
+| newDay | 次の日になった（ver5: new-day.mp3） |
+| runaway | 愛想をつかして逃げられた（ver5: runaway.mp3） |
 | streak | その日はじめて開いたときの「〇日連続！」（3・7・10・30・100日など きりのいい日は party） |
 
 使っている素材: Kenney「Interface Sounds」「Music Jingles」（CC0。クレジット表記なしで使える。License-*.txt）。元の .ogg を ffmpeg で mp3 に変換した。
@@ -25,3 +28,9 @@ https://kenney.nl/assets/interface-sounds / https://kenney.nl/assets/music-jingl
 ver4 で足した音（チームが Notion「デバック・改善点ver4」に添付したもの。Pixabay の無料素材。Pixabay Content License で、クレジット表記なしで使える）:
 - task-done.mp3 … soundshelfstudio「UI chime notification sound」（タスク完了）
 - task-failed.mp3 … lucadialessandro「alert sound」（タスク失敗）
+
+ver5 で足した音（チームが Notion「デバッグ・改善点ver5」に添付したもの）:
+- hatch.mp3 / evolve-baby.mp3 / evolve-adult.mp3 / evolve-complete.mp3 / evolve-final.mp3 … チームが「レベルアップ候補2」をもとに作った5種類の進化の音
+- egg-get.mp3 … Pixabay vadim_makes_sound「achievement badge pop sound 1」
+- new-day.mp3 … Pixabay soundshelfstudio「UI chime success sound」
+- runaway.mp3 … Mixkit「cartoon toy whistle」（wav を mp3 に変換）

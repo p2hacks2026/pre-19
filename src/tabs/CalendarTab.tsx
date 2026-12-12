@@ -66,7 +66,7 @@ export function CalendarTab() {
           </p>
           {state.bestStreak > 0 && (
             <span className="ml-auto rounded-2xl bg-white/80 px-2.5 py-1 text-right text-[length:calc(12px*var(--fs))] leading-tight font-bold text-[#2f3a5c]">
-              さいこう
+              最高
               <br />
               <span className="tabular text-base font-black text-[#1f2945]">{state.bestStreak}</span>日
             </span>
@@ -266,7 +266,7 @@ function DayDetail({ state, date, today }: { state: GameState; date: string; tod
       )}
       {rows.length > 3 && (
         <button type="button" onClick={() => setAll(!all)} className="mt-1.5 text-xs font-bold text-blue">
-          {all ? 'たたむ' : `ほか${rows.length - 3}件 ›`}
+          {all ? 'たたむ' : `他${rows.length - 3}件 ›`}
         </button>
       )}
     </section>

@@ -133,4 +133,5 @@ export type GameEvent =
   | { type: 'returned'; name: string; date: DateStr }
   | { type: 'switch' }
   | { type: 'starEgg' }
+  | { type: 'newDay' } // 次の日になった（ver5: 音を鳴らす）
   | { type: 'talk' };

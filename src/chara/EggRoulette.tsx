@@ -42,7 +42,7 @@ export function EggReel({ kind, onLanded, className = '' }: { kind: string; onLa
       if (controls) await controls;
       if (cancelled) return;
       setLanded(true);
-      playSound('pop');
+      playSound('eggGet');
       await wait(700);
       if (!cancelled) onLanded?.();
     })();
@@ -55,7 +55,7 @@ export function EggReel({ kind, onLanded, className = '' }: { kind: string; onLa
   }, [kind]);
 
   return (
-    <div className={`relative h-[120px] overflow-hidden ${className}`} style={{ width: ITEM * 3 }} role="img" aria-label={`${kinds[target].egg}がとどいた`}>
+    <div className={`relative h-[120px] overflow-hidden ${className}`} style={{ width: ITEM * 3 }} role="img" aria-label={`${kinds[target].egg}が届いた`}>
       {/* 真ん中のわく */}
       <div className="absolute inset-y-1 left-1/2 w-[96px] -translate-x-1/2 rounded-[28px] border-[3px] border-blue-strong/70 bg-white/50" />
       <motion.div className="absolute top-0 left-0 flex h-full" style={{ x, paddingLeft: ITEM }}>
@@ -129,7 +129,7 @@ export function RouletteOverlay() {
             animate={{ y: 0, scale: 1 }}
             exit={{ y: 24, scale: 0.96 }}
           >
-            <p className="text-lg font-black">新しい卵を えらんでいるよ…</p>
+            <p className="text-lg font-black">新しい卵を選んでいるよ…</p>
             <p className="mt-1 text-xs text-sub">卵の模様の色が、生まれる子のヒント</p>
             <EggReel
               kind={kind.id}
@@ -170,7 +170,7 @@ function StarEggScene({ kindId, onDone }: { kindId: string; onDone: () => void }
       await wait(reduce ? 300 : 1300 + 1500);
       if (cancelled) return;
       setPhase('landed');
-      playSound('evolve3');
+      playSound('eggGet');
       await wait(3200);
       if (!cancelled) onDone();
     })();
@@ -190,7 +190,7 @@ function StarEggScene({ kindId, onDone }: { kindId: string; onDone: () => void }
       exit={{ opacity: 0 }}
       transition={{ duration: 1.2, ease: 'easeInOut' }}
       role="dialog"
-      aria-label="夜空から 卵が とどいた"
+      aria-label="夜空から卵が届いた"
     >
       {SKY_STARS.map(([x, y, r], i) => (
         <motion.span
@@ -240,12 +240,12 @@ function StarEggScene({ kindId, onDone }: { kindId: string; onDone: () => void }
         <AnimatePresence mode="wait">
           {phase === 'fall' ? (
             <motion.p key="a" className="text-lg font-black" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ delay: 0.8, duration: 0.8 }}>
-              夜空から 何かが おちてくる…
+              夜空から何かが落ちてくる…
             </motion.p>
           ) : (
             <motion.div key="b" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }}>
-              <p className="text-xl font-black">夜空の卵が とどいた！</p>
-              <p className="mt-2 text-sm text-white/80">5体みんなを 育てた あなたにだけ とどく、とくべつな卵</p>
+              <p className="text-xl font-black">夜空の卵が届いた！</p>
+              <p className="mt-2 text-sm text-white/80">5体みんなを育てたあなたにだけ届く、特別な卵</p>
             </motion.div>
           )}
         </AnimatePresence>
