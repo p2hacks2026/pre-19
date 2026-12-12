@@ -26,7 +26,7 @@ function sharePages(): Plugin {
             '<meta name="twitter:card" content="summary_large_image" />',
             '<meta property="og:type" content="website" />',
             '<meta property="og:site_name" content="やったモン！" />',
-            '<meta property="og:title" content="今日のやること、全部やったモン！" />',
+            '<meta property="og:title" content="今日のやること、やったモン！" />',
             '<meta property="og:description" content="やることを終わらせて、キャラを驚かせるTodoアプリ" />',
             `<meta property="og:url" content="${PUBLIC_URL}${sharePage(kind.id, stage.id)}" />`,
             `<meta property="og:image" content="${image}" />`,

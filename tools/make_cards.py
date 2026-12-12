@@ -39,10 +39,9 @@ def card(kind, stage, color):
     im.paste(art, (615, 50), art)
     # 文字。左下は X が題名を重ねるので あけておく
     font = lambda size: ImageFont.truetype(FONT, size, index=1)
-    d.text((70, 90), "今日のやること", font=font(54), fill=INK)
-    d.text((70, 165), "全部", font=font(128), fill=ORANGE)
-    d.text((70, 310), "やったモン！", font=font(92), fill=ORANGE)
-    d.text((72, 440), "タップすると、飛び出すよ", font=font(38), fill=INK)
+    d.text((70, 130), "今日のやること", font=font(58), fill=INK)
+    d.text((66, 225), "やったモン！", font=font(102), fill=ORANGE)
+    d.text((72, 385), "タップすると、飛び出すよ", font=font(38), fill=INK)
     im.save(OUT / f"{kind}-{stage}.jpg", quality=86, optimize=True)
 
 

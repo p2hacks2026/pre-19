@@ -4,7 +4,7 @@
 //                  なかま（モンスター変更: 完全体まで育てたキャラと入れかえられる）
 //   歴代の達成タスク … これまでに完了したものを月ごとに新しい順。タグで絞りこめる
 //   設定（右上の歯車）… 項目ごとのページに分ける（12/11 決定）
-//     プロフィール / キャラ / 見た目 / 音とバイブ / データ / ルールとヘルプ / 発表・デモ用
+//     プロフィール / キャラ / 見た目 / 音とバイブ / データ / ルールとヘルプ
 // =============================================================
 
 import { useEffect, useRef, useState } from 'react';
@@ -22,7 +22,7 @@ import * as Rules from '../game/rules';
 import { saveState } from '../game/storage';
 import type { GameEvent, GameState } from '../game/types';
 import { canVibrate } from '../chara/sfx';
-import { act, addDemoBp, demoBeforeNextStage, demoSpecialEgg, getState, nextDay, resetAll, useGame } from '../store';
+import { act, getState, resetAll, useGame } from '../store';
 import { Hearts } from './Home';
 
 type View = 'profile' | 'history' | 'settings';
@@ -351,7 +351,7 @@ function History({ back }: { back: () => void }) {
 
 // ---------- 設定 ----------
 
-type Section = 'profile' | 'chara' | 'zukan' | 'look' | 'sound' | 'data' | 'help' | 'demo';
+type Section = 'profile' | 'chara' | 'zukan' | 'look' | 'sound' | 'data' | 'help';
 
 const SECTIONS: { id: Section; label: string; sub: string; icon: IconName }[] = [
   { id: 'profile', label: 'プロフィール', sub: 'あなたの名前・キャラの名前', icon: 'pencil' },
@@ -361,7 +361,6 @@ const SECTIONS: { id: Section; label: string; sub: string; icon: IconName }[] = 
   { id: 'sound', label: '音とバイブ', sub: '効果音・スマホの震え', icon: 'clock' },
   { id: 'data', label: 'データ', sub: '書き出し・読み込み・全部消す', icon: 'copy' },
   { id: 'help', label: 'ルールとヘルプ', sub: 'BPのもらい方・好感度の増え方と減り方', icon: 'list' },
-  { id: 'demo', label: '発表・デモ用', sub: '次の日へ進める・BPを増やす・次の姿の手前まで・特別な卵', icon: 'next' },
 ];
 
 function Settings({ back, goHome, restart }: { back: () => void; goHome: () => void; restart: () => void }) {
@@ -378,8 +377,7 @@ function Settings({ back, goHome, restart }: { back: () => void; goHome: () => v
         {cur.id === 'look' && <LookSettings />}
         {cur.id === 'sound' && <SoundSettings />}
         {cur.id === 'data' && <DataSettings restart={restart} />}
-        {cur.id === 'help' && <HelpPage />}
-        {cur.id === 'demo' && <DemoSettings goHome={goHome} restart={restart} />}
+        {cur.id === 'help' && <HelpPage restart={restart} />}
       </div>
     );
   }
@@ -461,7 +459,7 @@ function SoundSettings() {
 }
 
 /** ルールとヘルプ: BPのもらい方、Lv、好感度の増え方・減り方 */
-function HelpPage() {
+function HelpPage({ restart }: { restart: () => void }) {
   const C = CONFIG;
   const stages = C.STAGES.slice(1)
     .filter((x) => !x.secret)
@@ -524,6 +522,10 @@ function HelpPage() {
           一度完了にしたものはスワイプでは戻せません。間違えたときは行の「…」から「完了を取り消す」。できなかったものは、後から右にスワイプすれば完了にできます。
         </p>
       </HelpCard>
+
+      <ListRow sub="卵が届く説明（初めて①〜③）" onClick={restart}>
+        初めての説明をもう一度見る
+      </ListRow>
     </div>
   );
 }
@@ -543,60 +545,6 @@ function HelpRow({ label, value }: { label: string; value: string }) {
       <span className="text-ink2">{label}</span>
       <span className="shrink-0 font-black text-blue-strong">{value}</span>
     </div>
-  );
-}
-
-/** 発表・デモ用（タスクを入れなくても 日付を進めたり、成長させたりできる） */
-function DemoSettings({ goHome, restart }: { goHome: () => void; restart: () => void }) {
-  const state = useGame();
-  return (
-    <>
-      <p className="mb-2 text-xs text-sub">発表で見せるためのボタンです。普段は使わなくて大丈夫。</p>
-      <div className="mb-2">
-        <ListRow
-          sub={`アプリの中の日付: ${formatDate(Rules.today(state))}（${state.dayOffset}日進めている）`}
-          onClick={() => {
-            nextDay();
-            goHome();
-          }}
-        >
-          次の日へ進める
-        </ListRow>
-        <ListRow sub={`今 ${state.bp} BP。タスクを入れなくても成長を見せられる`} onClick={() => addDemoBp(200)}>
-          BPを +200 する
-        </ListRow>
-        <ListRow sub={beforeNextSub(state)} onClick={() => demoBeforeNextStage() && goHome()}>
-          次の姿の手前まで進める
-        </ListRow>
-        <ListRow
-          sub={
-            state.starEgg
-              ? 'もう届いています（仲間かモンスター変更で会えます）'
-              : `本当は${Rules.rouletteKinds().length}体全部を完全体まで育てると届く特別な卵。今の子は仲間に入ります`
-          }
-          onClick={() => {
-            if (getState().starEgg) return;
-            demoSpecialEgg('star');
-            goHome();
-          }}
-        >
-          夜空の卵（6体目）を届ける
-        </ListRow>
-        <ListRow
-          sub={state.sunEgg ? 'もう届いています（仲間かモンスター変更で会えます）' : '本当はホシマジョを完全体まで育てると届く特別な卵。今の子は仲間に入ります'}
-          onClick={() => {
-            if (getState().sunEgg) return;
-            demoSpecialEgg('sun');
-            goHome();
-          }}
-        >
-          太陽の卵（7体目）を届ける
-        </ListRow>
-        <ListRow sub="卵が届く説明（初めて①〜③）" onClick={restart}>
-          初めての説明をもう一度見る
-        </ListRow>
-      </div>
-    </>
   );
 }
 
@@ -755,17 +703,6 @@ function ZukanDetail({ open, onClose }: { open: { kind: CharaKind; stage: Stage 
       )}
     </Sheet>
   );
-}
-
-/** 「次の姿の手前まで」の説明 */
-function beforeNextSub(state: GameState) {
-  const c = state.chara;
-  if (!c.hatched) return '卵の間は使えません（「次の日へ」で孵化させてから）';
-  const idx = CONFIG.STAGES.findIndex((x) => x.id === Rules.stageOf(c).id);
-  const next = CONFIG.STAGES[idx + 1];
-  if (!next) return 'もう最終形態です';
-  const grad = next.id === CONFIG.GRADUATE_STAGE ? '（卒業）' : '';
-  return `Lv.${next.minLv - 1} にして1Lv分のBPを持たせる。「成長」→「1Lv分あげる」で ${next.secret ? '？？？（秘密の姿）' : next.name}${grad}になる`;
 }
 
 /**

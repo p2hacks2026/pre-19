@@ -34,8 +34,9 @@ import { inputClass, MainButton, Menu, MenuItem, Segmented, Sheet } from '../com
 import { CONFIG } from '../game/config';
 import { daysBetween, formatDate, parseDate, timeKey, WEEKDAYS } from '../game/date';
 import * as Rules from '../game/rules';
+import { postUrl, todayAchievement } from '../game/share';
 import type { Chara, DayItem, GameState, Task } from '../game/types';
-import { act, checkDate, getState, nextDay, useGame } from '../store';
+import { act, checkDate, getState, useGame } from '../store';
 import { ItemDetail, TaskDetail, TaskForm } from './Tasks';
 
 type View = 'main' | 'grow';
@@ -69,6 +70,7 @@ export function Home() {
   const today = Rules.today(state);
   const look = st.look ?? state.chara; // 再生中は少し前の姿を見せる
   const items = Rules.itemsForDay(state, today);
+  const done = todayAchievement(state);
   const todoCount = items.filter((i) => i.status === 'todo').length;
   const busy = st.playing || st.queue.length > 0;
 
@@ -195,7 +197,7 @@ export function Home() {
       <div className="scene-dim absolute inset-x-0 bottom-0" style={{ top: px(840), background: scene.ground }} />
 
       <div className="absolute inset-x-0 top-[env(safe-area-inset-top)] bottom-0">
-        {/* 左上: もどる（成長）／デモ用の「次の日へ」 */}
+        {/* 左上: もどる（成長）／今日やったことを Xに投稿（1つでも終わったら出る） */}
         <div className="absolute z-[1]" style={{ left: px(14), top: px(grow ? 16 : 10) }}>
           {grow ? (
             <button type="button" onClick={() => setView('main')} className="flex items-center gap-1 rounded-full bg-card/80 py-1 pr-3 pl-1.5 text-sm font-bold text-blue backdrop-blur">
@@ -203,17 +205,18 @@ export function Home() {
               ホーム
             </button>
           ) : (
-            <button
-              type="button"
-              onClick={() => {
-                setSheetOpen(false);
-                nextDay();
-              }}
-              title="発表のデモ用。アプリの中の日付を1日進める"
-              className="rounded-full border border-dashed border-sky/40 bg-white/70 px-3 py-1.5 text-xs font-bold text-sky backdrop-blur"
-            >
-              次の日へ ▶
-            </button>
+            done && (
+              <a
+                href={postUrl(state.chara, done)}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`今日やったこと${done.count}つを Xに投稿する`}
+                className="flex h-[38px] items-center gap-1.5 rounded-full bg-[#14171c] pr-3.5 pl-3 text-[length:calc(13px*var(--fs))] font-bold text-white shadow-[var(--shadow-soft)] transition-transform active:scale-[0.97]"
+              >
+                <Icon name="share" className="size-[18px]" />
+                Xに投稿
+              </a>
+            )
           )}
         </div>
 
@@ -1215,7 +1218,7 @@ async function playEvent(
       await wait(1300);
       return 'normal';
     case 'starEgg': {
-      // 12/12: とくべつな子の「夜空の卵」「太陽の卵」（デモ用ボタン・すでに条件がそろっていたとき）。ふだんは 卒業などで 新しい卵がとどくときに 出る
+      // 12/12: とくべつな子の「夜空の卵」「太陽の卵」（すでに条件がそろっていたとき）。ふだんは 卒業などで 新しい卵がとどくときに 出る
       const egg = getState().chara;
       await roulette.play(egg.kind);
       show(egg, 'normal');

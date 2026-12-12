@@ -70,8 +70,8 @@ export function VisitScreen({ visit, isUser, onClose }: { visit: Visit; isUser: 
           />
           <div className="w-full rounded-[28px] bg-white p-5 shadow-[var(--shadow-lift)]">
             <p className="text-[length:calc(13px*var(--fs))] text-[#5b6475]">{name}を育てている人が</p>
-            <p className="mt-1 text-[length:calc(16px*var(--fs))] font-bold">今日のやること{visit.count > 0 && ` ${visit.count}つ`}、</p>
-            <p className="text-[length:calc(28px*var(--fs))] leading-tight font-black text-[#c2570c]">全部やったモン！</p>
+            <p className="mt-1 text-[length:calc(16px*var(--fs))] font-bold">今日のやること{visit.count > 0 && `${visit.all ? ' ' : 'を'}${visit.count}つ`}、</p>
+            <p className="text-[length:calc(28px*var(--fs))] leading-tight font-black text-[#c2570c]">{visit.all && '全部'}やったモン！</p>
 
             {isUser ? (
               <motion.div

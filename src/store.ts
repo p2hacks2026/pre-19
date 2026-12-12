@@ -98,54 +98,6 @@ function checkDateNow() {
   if (Rules.specialEggReady(state)) act(() => []);
 }
 
-/** デモ用: BPを増やす（タスクを入れなくても成長を見せられる） */
-export function addDemoBp(n: number) {
-  act((s) => {
-    s.bp += n;
-  });
-}
-
-/**
- * デモ用: 次の姿の 1つ手前のLvまで進めて、1Lv分のBPを持たせる（ver2）。
- * 「成長」で「1Lv分 あげる」を押すと、すぐ次の姿（進化・卒業）を見せられる。
- * 卵の間と、最終形態のときは何もしない（false を返す）
- */
-export function demoBeforeNextStage(): boolean {
-  const c = state.chara;
-  if (!c.hatched) return false;
-  const idx = CONFIG.STAGES.findIndex((x) => x.id === Rules.stageOf(c).id);
-  const next = CONFIG.STAGES[idx + 1];
-  if (!next) return false;
-  act((s) => {
-    const ch = s.chara;
-    ch.lv = Math.max(ch.lv, next.minLv - 1);
-    ch.maxLv = Math.max(ch.maxLv, ch.lv);
-    ch.exp = 0;
-    s.bp = Math.max(s.bp, Rules.expToNext(ch.lv));
-  });
-  return true;
-}
-
-/**
- * デモ用（12/12）: とくべつな子の「夜空の卵」「太陽の卵」を いますぐ とどける。
- * ほんとうは 5種類ぜんぶ（太陽の卵は ホシマジョ）を 完全体まで育てると とどく。いま育てている子は なかまに入る（卵なら そのまま消える）
- */
-export function demoSpecialEgg(which: Rules.SpecialEgg) {
-  act((s) => {
-    if (s.chara.hatched) s.party.push(s.chara);
-    s.chara = Rules.takeSpecialEgg(s, which, Rules.today(s));
-    return [{ type: 'starEgg' }];
-  });
-}
-
-/** デモ用: アプリの中の日付を1日進める */
-export function nextDay() {
-  act((s) => {
-    s.dayOffset += 1;
-  });
-  checkDate();
-}
-
 /** データを全部消して、最初から */
 export function resetAll() {
   clearState();

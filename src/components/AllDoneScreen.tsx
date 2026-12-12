@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import { celebrate, useCelebrate, type AllDoneInfo } from '../chara/celebrate';
 import { CharaArt } from '../chara/CharaArt';
 import { prefersReducedMotion } from '../chara/motionPref';
-import { postUrl } from '../game/share';
+import { postUrl, todayAchievement } from '../game/share';
 import { useGame } from '../store';
 import { BangBadge } from './icons';
 import { MainButton } from './ui';
@@ -23,7 +23,9 @@ export function AllDoneScreen() {
 }
 
 function Screen({ info }: { info: AllDoneInfo }) {
-  const { chara } = useGame();
+  const state = useGame();
+  const { chara } = state;
+  const done = todayAchievement(state);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && celebrate.close();
@@ -74,14 +76,16 @@ function Screen({ info }: { info: AllDoneInfo }) {
           やったー！
         </MainButton>
         {/* Xの投稿画面を、文章とリンクが入った状態で開く（投稿するかは本人が決める） */}
-        <a
-          href={postUrl(chara, info.count)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-2.5 w-full rounded-full bg-[#14171c] px-5 py-3 text-[length:calc(14px*var(--fs))] font-black text-white transition-transform active:scale-[0.97]"
-        >
-          Xに投稿して、みんなも驚かせる
-        </a>
+        {done && (
+          <a
+            href={postUrl(chara, done)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-2.5 w-full rounded-full bg-[#14171c] px-5 py-3 text-[length:calc(14px*var(--fs))] font-black text-white transition-transform active:scale-[0.97]"
+          >
+            Xに投稿して、みんなも驚かせる
+          </a>
+        )}
       </motion.div>
     </motion.div>
   );

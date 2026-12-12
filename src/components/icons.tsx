@@ -139,6 +139,7 @@ const ICONS: Record<string, { box: number; body: ReactNode }> = {
       </>
     ),
   },
+  share: { box: 20, body: <path d="M10 12.5v-10M6.5 5.5 10 2.5l3.5 3M6 8.5H4.5v8h11v-8H14" /> },
   play: { box: 20, body: <path d="M6 4.5v11l9-5.5z" /> },
   egg: { box: 20, body: <path d="M10 2.5c3 0 5.5 4.6 5.5 8.3A5.5 5.5 0 0 1 4.5 10.8C4.5 7.1 7 2.5 10 2.5z" /> },
 };

@@ -58,7 +58,7 @@ export interface PastChara extends Chara {
 
 export interface GameState {
   version: 2;
-  dayOffset: number; // デモ用「次の日へ」で進めた日数
+  dayOffset: number; // 前のデモ用ボタン「次の日へ」で進めた日数（ボタンは12/12に消した。自動テストと、前に進めたデータのため残す）
   lastDate: DateStr; // 最後に開いた日（ここまでは判定済み）
   tasks: Task[];
   routines: Routine[];
